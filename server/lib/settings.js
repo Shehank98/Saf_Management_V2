@@ -13,10 +13,11 @@ const EVENTS = {
 };
 
 const DEFAULTS = {
-  business: { name: 'Yala Wild Safaris', domain: 'yalawildsafaris.lk', phone: '+94 77 000 0000', email: 'bookings@yalawildsafaris.lk', office: 'Main Street, Tissamaharama', reviewUrl: '' },
+  business: { name: 'Shared Safari Sri Lanka', domain: 'sharedsafarisrilanka.com', phone: '+94 77 000 0000', email: 'bookings@sharedsafarisrilanka.com', office: 'Main Street, Tissamaharama', reviewUrl: '' },
   rules: { fleet: 4, maxPerJeep: 6, minLead: 'daybefore20', maxAheadMonths: 4 },
   policy: [[48, 100], [24, 50], [0, 0]],
   content: {},
+  branding: { logoId: null, faviconId: null, heroMode: 'animation', heroImageId: null, heroOverlay: 0.4 },
   shared: { seats: 6, minSeats: 4, payWindowH: 24, autoCancelH: 24, allowLater: true, privateUpgrade: true },
   // currency = what guests see and pay in (LKR or USD); usdRate = LKR per 1 USD, used to report everything in LKR.
   payments: { deposit: 0.3, allowFull: true, allowLater: true, currency: 'LKR', usdRate: 300 },
@@ -96,7 +97,7 @@ function locationOf(r, sessions) {
       seat: Number.isFinite(+o.seat) && o.seat !== '' && o.seat != null ? +o.seat : base.seat, active: base.active && o.active !== false };
   }
   return { id: r.id, name: r.name, tagline: r.tagline, office: r.office, lat: r.base_lat, lng: r.base_lng, radiusKm: +r.radius_km,
-    fleet: r.fleet, active: r.active, sort: r.sort, sessions: ses, raw: r.sessions || {} };
+    fleet: r.fleet, active: r.active, sort: r.sort, sessions: ses, raw: r.sessions || {}, page: r.page || {} };
 }
 
 /** Session details for a park (falls back to the main session). */
@@ -138,7 +139,34 @@ async function seedDefaults() {
     await query(`INSERT INTO locations(id,name,tagline,office,base_lat,base_lng,radius_km,fleet,sort) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1) ON CONFLICT (id) DO NOTHING`,
       [L.id, L.name, L.tagline, bz.office || L.office, pk.baseLat, pk.baseLng, pk.radiusKm, ru.fleet]);
   }
+  await seedSite();
   invalidate();
+}
+
+/* One time: Udawalawe and Wilpattu (open for booking, with times and prices copied from the main sessions until the
+   office changes them), and the Budget and Premium packages. Editing or deleting them later sticks. */
+async function seedSite() {
+  const once = async key => (await query(`INSERT INTO settings(key,value) VALUES($1,'true') ON CONFLICT (key) DO NOTHING RETURNING key`, [key])).rowCount > 0;
+  if (await once('secret:once-parks-v2')) {
+    const parks = [
+      ['udawalawe', 'Udawalawe National Park', 'Elephants up close, all year round', 'Udawalawe town', 6.4376, 80.8884, 8, 3, 3,
+        { intro: 'Udawalawe is known for its elephants. Open grassland and a big reservoir make it one of the easiest parks in Sri Lanka to watch herds, from tiny calves to old bulls.', bestTime: 'Elephants can be seen all year. The dry months are often the easiest for sightings around the water.', wildlife: ['Asian elephants', 'Water buffalo', 'Sambar and spotted deer', 'Crocodiles', 'Peacocks and many birds'] }],
+      ['wilpattu', 'Wilpattu National Park', 'Leopards, lakes and quiet forest tracks', 'Hunuwilagama gate area', 8.4586, 79.9968, 10, 3, 4,
+        { intro: 'Wilpattu is Sri Lanka\'s largest national park, known for its natural lakes (villus), thick forest and quiet tracks. It is a good choice if you want a calmer safari away from the crowds.', bestTime: 'The dry months are best, when animals gather around the villus.', wildlife: ['Leopards', 'Sloth bears', 'Elephants', 'Spotted deer', 'Water birds on the villus'] }],
+    ];
+    for (const [id, name, tag, office, lat, lng, km, fleet, sort, page] of parks) {
+      await query(`INSERT INTO locations(id,name,tagline,office,base_lat,base_lng,radius_km,fleet,sort,page) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`, [id, name, tag, office, lat, lng, km, fleet, sort, JSON.stringify(page)]);
+    }
+    await query(`UPDATE locations SET page=$1 WHERE id='yala' AND page='{}'::jsonb`, [JSON.stringify({ intro: 'Yala is Sri Lanka\'s best-known national park. Rocky outcrops, scrub forest, lagoons and open plains make it one of the best places in the country to look for leopards, as well as elephants, sloth bears and crocodiles.', bestTime: 'Early mornings are best for leopards and the dry months bring animals to the waterholes.', wildlife: ['Leopards', 'Asian elephants', 'Sloth bears', 'Crocodiles', 'Peacocks, eagles and many birds'] })]);
+  }
+  // One time: the website is called "Shared Safari Sri Lanka" (only when the name is still the old default).
+  if (await once('secret:once-rename-v1')) await query(`UPDATE settings SET value = jsonb_set(value, '{name}', '"Shared Safari Sri Lanka"') WHERE key='business' AND value->>'name'='Yala Wild Safaris'`);
+  if (await once('secret:once-packages-v1')) {
+    await query(`INSERT INTO packages(id,name,tagline,badge,items,base,active,sort) VALUES
+      ('budget','Budget','A seat on a shared safari jeep','',$1,true,true,1),
+      ('premium','Premium','More comfort and extras','Most popular',$2,false,true,2) ON CONFLICT (id) DO NOTHING`,
+      [['A seat in a shared open 4×4 safari jeep', 'An experienced local driver', 'Free hotel pickup inside the pickup area', 'QR e-ticket by email'], []]);
+  }
 }
 
 /** Public base URL (no trailing slash): env, then the saved domain. */

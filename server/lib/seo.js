@@ -14,18 +14,24 @@ const openParks = conf => conf.locList.map(id => conf.locations[id]).filter(l =>
 const parkSessions = l => Object.values(l.sessions || {}).filter(s => s.active);
 const fromPrice = l => Math.min(...parkSessions(l).map(s => s.seat).filter(n => n > 0), Infinity);
 
-function parkSeo(conf, l, base) {
-  const brand = conf.business.name || 'Safari', ses = parkSessions(l), from = fromPrice(l), url = `${base}/shared?loc=${encodeURIComponent(l.id)}`;
-  const minSeats = conf.shared.minSeats, hours = conf.shared.autoCancelH;
-  const title = `${l.name} Safari · Book a Shared Jeep Seat | ${brand}`;
-  const desc = `Book a seat on a shared jeep safari in ${l.name}.${ses.length ? ' ' + ses.map(s => s.short).join(', ') + ' sessions' : ''}${Number.isFinite(from) ? `, from ${lkr(from)} per seat` : ''}. Free hotel pickup within ${l.radiusKm} km. Full refund if the jeep does not run.`.slice(0, 300);
-  const faq = [
+/** Questions and answers about one park (shown on its page and in its search data). */
+function faqFor(conf, l) {
+  const ses = parkSessions(l), from = fromPrice(l), minSeats = conf.shared.minSeats, hours = conf.shared.autoCancelH;
+  return [
     [`How much is a ${l.name} safari?`, Number.isFinite(from) ? `A seat on a shared jeep starts from ${lkr(from)}. ${ses.map(s => `${s.name} (${s.time}) is ${lkr(s.seat)} per seat`).join('; ')}.` : 'Prices are shown for each date when you choose it.'],
     ['What happens if not enough people book?', `A shared jeep goes ahead once ${minSeats} seats are paid. If it does not reach that, it is cancelled about ${hours} hours before the start and every guest gets a full refund.`],
     ['Is hotel pickup included?', `Yes. We pick you up free from your hotel within ${l.radiusKm} km of our base${l.office ? ' (' + l.office + ')' : ''}. If you stay further away you can meet us at the office.`],
     ['Can I choose my seat?', 'Yes. You pick your exact seat on a live seat map. The seat is held for you while you book.'],
     ['How do I get my ticket?', 'You receive a QR e-ticket by email as soon as the jeep is confirmed. Show it to your driver at pickup.'],
-  ];
+  ];}
+
+function parkSeo(conf, l, base) {
+  const brand = conf.business.name || 'Safari', ses = parkSessions(l), from = fromPrice(l), url = `${base}/${l.id}-shared-safari/`;
+  const minSeats = conf.shared.minSeats, hours = conf.shared.autoCancelH;
+  const title = `${l.name} Safari · Book a Shared Jeep Seat | ${brand}`;
+  const desc = `Book a seat on a shared jeep safari in ${l.name}.${ses.length ? ' ' + ses.map(s => s.short).join(', ') + ' sessions' : ''}${Number.isFinite(from) ? `, from ${lkr(from)} per seat` : ''}. Free hotel pickup within ${l.radiusKm} km. Full refund if the jeep does not run.`.slice(0, 300);
+  const faq = faqFor(conf, l);
+
   const ld = [
     { '@context': 'https://schema.org', '@type': 'TouristTrip', name: `${l.name} shared jeep safari`, description: desc, touristType: 'Wildlife safari', url,
       provider: { '@type': 'TravelAgency', name: brand, url: base, telephone: conf.business.phone || undefined, address: conf.business.office || undefined },
@@ -49,9 +55,10 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
   return { title, head, body, desc, url, name: l.name };
 }
 
-function sitemap(conf, base) {
-  const urls = [['/', '1.0'], ...openParks(conf).map(l => [`/shared?loc=${encodeURIComponent(l.id)}`, '0.9'])];
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, p]) => `  <url><loc>${esc(base + u)}</loc><priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`;
+function sitemap(conf, base, posts = []) {
+  const urls = [['/', '1.0'], ...openParks(conf).map(l => [`/${l.id}-shared-safari/`, '0.9']), ['/safari-packages/', '0.8'], ['/how-shared-safaris-work/', '0.7'], ['/about-us/', '0.6'], ['/blog/', '0.7'],
+    ...posts.map(p => [`/blog/${p.slug}/`, '0.6', p.updatedAt || p.publishedAt])];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, p, d]) => `  <url><loc>${esc(base + u)}</loc>${d ? `<lastmod>${new Date(d).toISOString().slice(0, 10)}</lastmod>` : ''}<priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`;
 }
 
-module.exports = { parkSeo, sitemap, openParks };
+module.exports = { parkSeo, sitemap, openParks, faqFor, parkSessions, fromPrice, lkr };

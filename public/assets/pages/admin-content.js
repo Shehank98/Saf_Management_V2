@@ -1,5 +1,6 @@
 adminShell({ active: 'content.html', title: 'Website text' });
-const TABS = [['home', 'Home page'], ['date', 'Date & park pages']];
+const TABS = [['home', 'Home page'], ['park', 'Park page'], ['packages', 'Packages page'], ['how', 'How it works'], ['about', 'About us'], ['blog', 'Blog page'], ['date', 'Date page']];
+const PAGE_URL = { home: '/safari', park: '', packages: '/safari-packages/', how: '/how-shared-safaris-work/', about: '/about-us/', blog: '/blog/', date: '/shared' };
 let FIELDS = [], saved = {}, vals = {}, PARKS = [], tab = 'home', query = '', park = '', ready = false;
 const frame = $('#pv');
 const qa = (s, r = document) => [...r.querySelectorAll(s)];
@@ -10,7 +11,8 @@ const norm = (k, v) => { const f = FIELDS.find(x => x.key === k); return f && f.
 /* ---- preview on the left ---- */
 const previewUrl = (forEdit = true) => {
   const q = new URLSearchParams(); if (tab === 'date' && park) q.set('loc', park); if (forEdit) q.set('preview', '1');
-  return (tab === 'home' ? '/safari' : '/shared') + (q.toString() ? '?' + q : '');
+  const path = tab === 'park' ? `/${park || 'yala'}-shared-safari/` : PAGE_URL[tab] || '/safari';
+  return path + (q.toString() ? '?' + q : '');
 };
 function loadPreview() { ready = false; const u = previewUrl(); if (frame.getAttribute('src') !== u) frame.src = u; $('#openPg').href = previewUrl(false) }
 let pending = 0;
@@ -29,7 +31,7 @@ function renderTabs() {
   $('#cq').oninput = e => { query = e.target.value.toLowerCase(); renderForm() };
 }
 function setupPark() {
-  const sel = $('#park'); sel.hidden = !(tab === 'date' && PARKS.length > 1);
+  const sel = $('#park'); sel.hidden = !((tab === 'date' || tab === 'park') && PARKS.length > 1);
   sel.innerHTML = PARKS.map(p => `<option value="${esc(p.id)}" ${p.id === park ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   sel.onchange = () => { park = sel.value; loadPreview() };
 }

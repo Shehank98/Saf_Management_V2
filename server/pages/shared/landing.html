@@ -7,8 +7,8 @@
 <meta name="description" content="Book your own seat on a shared jeep safari in Sri Lanka. Choose your park, session and seat, pay securely online and get an instant QR e-ticket with free hotel pickup.">
 <meta name="theme-color" content="#c0682a">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -268,14 +268,14 @@ body{background:var(--paper);overflow-x:clip}
 .copy{border-top:1px solid #3a2e20;margin-top:36px;padding-top:20px;font-size:13px;color:#8f826c}
 @media (max-width:760px){.footgrid{grid-template-columns:1fr 1fr}}
 </style>
+<link rel="stylesheet" href="/assets/site.css">
+<!--HERO_STYLE-->
 </head>
 <body class="landing">
 <header class="nav" id="nav">
   <div class="wrap navrow">
     <a class="brand" href="/"><span class="mk"><svg viewBox="0 0 40 24" width="26" height="16" aria-hidden="true"><path d="M2 14 L6 9 L11 8 L13 3 L33 3 L35 8 L39 9 L39 18 L1 18 Z" fill="currentColor"/><circle cx="10" cy="19" r="4" fill="currentColor"/><circle cx="31" cy="19" r="4" fill="currentColor"/></svg></span><span data-cfg="brand">Safaris</span></a>
-    <nav class="links" id="links" aria-label="Main">
-      <a href="#parks">Parks</a><a href="#sessions">Sessions</a><a href="#gallery">Gallery</a><a href="#how">How it works</a><a href="#day">Your day</a><a href="#faq">FAQ</a>
-    </nav>
+    <nav class="links" id="links" aria-label="Main"><a href="#parks">Parks</a><a href="/safari-packages/">Packages</a><a href="/how-shared-safaris-work/">How it works</a><a href="/about-us/">About us</a><a href="/blog/">Blog</a></nav>
     <div class="navcta"><button class="iconbtn" data-theme-toggle aria-label="Switch light or dark theme"></button><a class="btn primary sm" href="/shared">Book a seat</a><button class="iconbtn menu" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   </div>
 </header>
@@ -400,28 +400,10 @@ body{background:var(--paper);overflow-x:clip}
     <div class="parkgrid" id="parkGrid"></div>
   </div>
 </section>
+<!--PACKAGES_SECTION-->
 
-<section class="sec alt" id="sessions">
-  <div class="wrap">
-    <div class="sh rv"><span class="kicker" data-c="sessions.kicker">Sessions</span><h2 data-c="sessions.h2">Morning, evening or a full day</h2><p>Prices are per seat at <b id="sessPark"></b>. A shared jeep takes up to <span data-cfg="sharedSeats">6</span> guests.</p></div>
-    <div class="sessgrid" id="sessGrid"></div>
-  </div>
-</section>
 
-<section class="sec gal" id="gallery" hidden>
-  <div class="wrap">
-    <div class="sh rv"><span class="kicker" data-c="gallery.kicker">Gallery</span><h2 data-c="gallery.h2">Moments from the wild</h2><p data-c="gallery.sub">Real moments from Sri Lanka's national parks. Tap a photo to see it full screen.</p></div>
-    <div class="galgrid" id="galGrid"></div>
-    <p class="galnote" id="galNote"></p>
-  </div>
-</section>
 
-<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
-  <button class="lbx" id="lbX" aria-label="Close">×</button>
-  <button class="lbn lbp" id="lbP" aria-label="Previous photo">‹</button>
-  <figure><img id="lbImg" alt=""><figcaption><b id="lbT"></b><span id="lbC"></span><span class="lbi" id="lbI"></span></figcaption></figure>
-  <button class="lbn lbnx" id="lbN" aria-label="Next photo">›</button>
-</div>
 
 <section class="sec" id="how">
   <div class="wrap howwrap">
@@ -442,37 +424,24 @@ body{background:var(--paper);overflow-x:clip}
     </div>
   </div>
 </section>
-
-<section class="sec alt" id="day">
+<section class="sec gal" id="gallery" hidden>
   <div class="wrap">
-    <div class="sh rv"><span class="kicker" data-c="day.kicker">Your day</span><h2 data-c="day.h2">What to expect, hour by hour</h2><p>Times for <b id="dayPark"></b>. Choose a session:</p></div>
-    <div class="seg rv" id="daySeg" role="tablist"></div>
-    <div class="timeline" id="dayLine"></div>
+    <div class="sh rv"><span class="kicker" data-c="gallery.kicker">Gallery</span><h2 data-c="gallery.h2">Moments from the wild</h2><p data-c="gallery.sub">Real moments from Sri Lanka's national parks. Tap a photo to see it full screen.</p></div>
+    <div class="galgrid" id="galGrid"></div>
+    <p class="galnote" id="galNote"></p>
   </div>
 </section>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+  <button class="lbx" id="lbX" aria-label="Close">×</button>
+  <button class="lbn lbp" id="lbP" aria-label="Previous photo">‹</button>
+  <figure><img id="lbImg" alt=""><figcaption><b id="lbT"></b><span id="lbC"></span><span class="lbi" id="lbI"></span></figcaption></figure>
+  <button class="lbn lbnx" id="lbN" aria-label="Next photo">›</button>
+</div>
+<!--ABOUT_SECTION-->
+<!--BLOG_SECTION-->
 
-<section class="sec" id="wildlife">
-  <div class="wrap">
-    <div class="sh rv"><span class="kicker" data-c="wild.kicker">Wildlife</span><h2 data-c="wild.h2">Who you might meet</h2><p data-c="wild.sub">Sri Lanka's parks are home to some remarkable animals. Sightings depend on nature and are never guaranteed, which is part of the magic.</p></div>
-    <div class="wildgrid" id="wildGrid"></div>
-  </div>
-</section>
 
-<section class="sec alt" id="included">
-  <div class="wrap incl">
-    <div class="rv">
-      <span class="kicker" data-c="incl.kicker">Included</span><h2 data-c="incl.h2">Everything for a great game drive</h2>
-      <ul class="ticks" id="inclList"></ul>
-    </div>
-    <div class="safe rv d2">
-      <h3 data-c="safe.h3">Book with confidence</h3>
-      <div class="srow"><b>Cancellation</b><p id="policyText"></p></div>
-      <div class="srow"><b data-c="safe.fill.t">If the jeep doesn't fill</b><p data-c="safe.fill.p">A shared jeep runs once <span data-cfg="minSeats">4</span> seats are paid. If it doesn't, it is cancelled and you get a full refund automatically.</p></div>
-      <div class="srow"><b>Payments</b><p id="payList"></p></div>
-      <div class="srow"><b>Need help?</b><p>Call or WhatsApp <a id="phoneLink" href="#"></a>, or email <a id="mailLink" href="#"></a>.</p></div>
-    </div>
-  </div>
-</section>
+
 
 <section class="sec" id="faq">
   <div class="wrap narrow">
@@ -502,7 +471,7 @@ body{background:var(--paper);overflow-x:clip}
 <footer class="foot">
   <div class="wrap footgrid">
     <div><a class="brand" href="/"><span data-cfg="brand">Safaris</span></a><p class="muted small" style="margin-top:8px;max-width:320px" data-c="foot.about">Shared jeep safaris in Sri Lanka's national parks, with free hotel pickup and instant e-tickets.</p></div>
-    <div><b>Book</b><a href="/shared">Open dates</a><a href="#parks">Parks</a><a href="#sessions">Sessions</a></div>
+    <div><b>Book</b><a href="/shared">Open dates</a><a href="#parks">Parks</a><a href="/safari-packages/">Packages</a><a href="/blog/">Blog</a></div>
     <div><b>Help</b><a href="#faq">FAQ</a><a id="fPhone" href="#"></a><a id="fMail" href="#"></a></div>
     <div><b>Work with us</b><a href="/partners/apply">Become a partner</a><a href="/partner">Partner login</a></div>
   </div>

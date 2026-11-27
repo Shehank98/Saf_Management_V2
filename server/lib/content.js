@@ -1,5 +1,6 @@
 /* Website text the office can change (Admin → Website text). Only the changed fields are stored; everything else keeps the text that is in the page. */
-const FIELDS = require('./content-fields');
+const FIELDS = [...require('./content-fields'), ...require('./content-fields-site')];
+FIELDS.forEach(f => { if (f.key === 'park.h2' || f.key === 'park.intro') f.page = 'park'; });
 const BY = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 
 /** Keep only known fields whose text really differs from the default. Empty = back to the default. */

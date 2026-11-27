@@ -59,6 +59,8 @@ function mealSummary(b) {
 }
 
 const ICONS = {
+  pkg: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+  post: '<path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
   dash: '<path d="M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z"/>',
   priv: '<path d="M2 12 L6 12 L8 6 L18 6 L20 12 L23 13 L23 18 L1 18 Z"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>',
@@ -75,7 +77,7 @@ const ic = (k, sz = 18) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24
 
 const openRequests = () => BOOKINGS.filter(b => b.status === 'Request').length;
 const unpaidPartners = () => new Set(PAYOUT_LINES.filter(l => !l.paid).map(l => l.vendor)).size;
-const ADMIN_NAV = [['dashboard.html', 'Dashboard', 'dash'], ['private.html', 'Private bookings', 'priv', openRequests], ['shared.html', 'Shared trips', 'shared'], ['payments.html', 'Payments &amp; profit', 'money', unpaidPartners], ['vendors.html', 'Vendors', 'vend', () => APPLICATIONS.length], ['checkin.html', 'Ticket check-in', 'scan'], ['content.html', 'Website text', 'doc'], ['settings.html', 'Settings', 'set']].filter(n => CFG.privateOn || n[0] !== 'private.html');
+const ADMIN_NAV = [['dashboard.html', 'Dashboard', 'dash'], ['private.html', 'Private bookings', 'priv', openRequests], ['shared.html', 'Shared trips', 'shared'], ['payments.html', 'Payments &amp; profit', 'money', unpaidPartners], ['vendors.html', 'Vendors', 'vend', () => APPLICATIONS.length], ['checkin.html', 'Ticket check-in', 'scan'], ['packages.html', 'Packages', 'pkg'], ['blog.html', 'Blog', 'post'], ['content.html', 'Website text', 'doc'], ['settings.html', 'Settings', 'set']].filter(n => CFG.privateOn || n[0] !== 'private.html');
 const PRIVATE_ON = !!CFG.privateOn;
 const LOCS = CFG.locations || [];
 const locName = id => (LOCS.find(l => l.id === id) || (CONF && CONF.locations || []).find(l => l.id === id) || {}).name || id || '';
@@ -99,7 +101,7 @@ function adminShell({ active, title, actions = '', nav = ADMIN_NAV, who = null, 
   const href = h => ROUTES[h] || h;
   const chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const side = `<nav class="side" id="side" aria-label="${sub} menu"><div class="sidein">
-    <a class="logo" href="${href(nav[0][0])}"><span class="mk">${JEEP('#fff6e6', 24, 16)}</span><span class="lb">${esc(BRAND)}</span></a>
+    <a class="logo" href="${href(nav[0][0])}"><span class="mk ${hasLogo() ? 'has-img' : ''}">${logoMark()}</span><span class="lb">${esc(BRAND)}</span></a>
     <div class="navlinks" id="navlinks">${nav.map(([h, l, i, c]) => { const n = c ? c() : 0; return `<a class="nv ${h === active ? 'on' : ''}" href="${href(h)}" title="${l.replace(/&amp;/g, '&')}" ${h === active ? 'aria-current="page"' : ''}>${ic(i)}<span class="lb">${l}</span>${n ? `<span class="ct">${n}</span>` : ''}</a>` }).join('')}</div>
     <div class="navr">
       <button class="iconb" data-theme-toggle aria-label="Switch light or dark theme" title="Light / dark">${THEME_ICON}</button>

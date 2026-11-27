@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blog – Admin</title>
+<meta name="theme-color" content="#2b2118">
+<link rel="manifest" href="/admin.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
+<link rel="stylesheet" href="/assets/admin.css">
+<link rel="stylesheet" href="/assets/pwa.css">
+<style>
+.pcover{width:56px;height:38px;border-radius:8px;object-fit:cover;background:var(--sand);display:block}
+.ed{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:16px;align-items:start}
+@media (max-width:980px){.ed{grid-template-columns:1fr}.ed .pvcol{display:none}.ed.pv .formcol{display:none}.ed.pv .pvcol{display:block}}
+.ed .formcol,.ed .pvcol{min-width:0}
+.pvcol{position:sticky;top:calc(var(--navh,64px) + 10px)}
+.pvbox{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:18px 20px;max-height:calc(100vh - var(--navh,64px) - 40px);overflow:auto}
+.pvbox h1{font:700 28px Fraunces,Georgia,serif;margin:0 0 8px}.pvbox .cv{width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin:8px 0}
+.prose{font-size:16.5px;line-height:1.7}.prose h2{font:700 24px Fraunces,Georgia,serif;margin:1.3em 0 .4em}.prose h3{font:700 19px Fraunces,Georgia,serif;margin:1.2em 0 .3em}.prose p{margin:0 0 1em}.prose ul{padding-left:22px}.prose img{max-width:100%;border-radius:12px}.prose blockquote{border-left:4px solid var(--ochre);margin:1em 0;padding:2px 16px;color:var(--muted);font-style:italic}.prose figcaption{font-size:13px;color:var(--muted)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.tools .btn{min-height:36px;padding:6px 11px;font-size:13px}
+#body{min-height:340px;font:500 15.5px/1.6 Inter,system-ui,sans-serif;resize:vertical}
+.cvbox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.cvbox img{width:130px;height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.edbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.edbar .sp{flex:1}
+.pvsw{display:none}@media (max-width:980px){.pvsw{display:inline-flex}}
+.help{font-size:12.5px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<main id="content"><div id="pane"><p class="small muted">Loading…</p></div></main>
+
+<script defer src="/api/admin/data.js"></script>
+<script defer src="/assets/core.js"></script>
+<script defer src="/assets/admin.js"></script>
+<script defer src="/assets/pages/admin-blog.js"></script>
+</body>
+</html>

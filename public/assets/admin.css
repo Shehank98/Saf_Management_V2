@@ -376,3 +376,6 @@ details.fold .fb>.sec-t:first-child{margin-top:0}
 .cltot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--sand);font-weight:700}.cltot b{font-size:19px}
 .modal.clm>.card{max-width:860px}
 @media (max-width:760px){.clrow{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.clrow [data-f=partner],.clrow [data-f=note]{grid-column:1/-1}.clrow .btn{grid-column:1/-1}}
+
+/* uploaded logo in the top bar */
+.logo .mk.has-img{background:none;width:auto;min-width:34px;height:36px;border-radius:8px}.logoimg{height:34px;width:auto;max-width:120px;object-fit:contain;border-radius:6px;display:block}

@@ -463,3 +463,53 @@ ALTER TABLE payout_lines ADD COLUMN IF NOT EXISTS note text;
 ALTER TABLE payout_lines ADD COLUMN IF NOT EXISTS manual boolean NOT NULL DEFAULT false;
 ALTER TABLE payout_lines DROP CONSTRAINT IF EXISTS payout_lines_role_check;
 ALTER TABLE payout_lines ADD CONSTRAINT payout_lines_role_check CHECK (role IN ('JEEP','GUIDE','MEALS','CAMERA','OTHER'));
+
+-- Logo, favicon and home-page background picture (Settings → Branding)
+CREATE TABLE IF NOT EXISTS site_images (
+  id         serial PRIMARY KEY,
+  kind       text NOT NULL,                       -- logo | favicon | hero | blog
+  mime       text NOT NULL,
+  data       bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Park pages: extra text for each park's own page (intro, wildlife, search title and description)
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS page jsonb NOT NULL DEFAULT '{}';
+
+-- Safari packages (for example Budget and Premium) and what each costs per park and session
+CREATE TABLE IF NOT EXISTS packages (
+  id       text PRIMARY KEY,
+  name     text NOT NULL,
+  tagline  text NOT NULL DEFAULT '',
+  badge    text NOT NULL DEFAULT '',
+  items    text[] NOT NULL DEFAULT '{}',
+  base     boolean NOT NULL DEFAULT false,         -- true: where no price is set, the park's normal seat price is used
+  active   boolean NOT NULL DEFAULT true,
+  sort     int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS package_prices (
+  package_id  text NOT NULL REFERENCES packages(id) ON DELETE CASCADE,
+  location_id text NOT NULL,
+  session_id  text NOT NULL,
+  price       int NOT NULL CHECK (price >= 0),
+  PRIMARY KEY (package_id, location_id, session_id)
+);
+
+-- Blog
+CREATE TABLE IF NOT EXISTS blog_posts (
+  id           serial PRIMARY KEY,
+  slug         text NOT NULL UNIQUE,
+  title        text NOT NULL,
+  excerpt      text NOT NULL DEFAULT '',
+  body         text NOT NULL DEFAULT '',
+  category     text NOT NULL DEFAULT '',
+  cover_id     int,
+  seo_title    text NOT NULL DEFAULT '',
+  seo_desc     text NOT NULL DEFAULT '',
+  author       text NOT NULL DEFAULT '',
+  published    boolean NOT NULL DEFAULT false,
+  published_at timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS blog_posts_pub ON blog_posts (published, published_at DESC);

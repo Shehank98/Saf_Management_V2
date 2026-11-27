@@ -10,7 +10,7 @@
   const src = () => draft || cfg().content || {};
   const has = k => Object.prototype.hasOwnProperty.call(src(), k);
   function vars(extra) {
-    const C = cfg(), locs = C.locations || [], loc = locs.find(l => l.id === q.get('loc')) || locs.find(l => l.id === C.defaultLoc) || locs[0] || {};
+    const C = cfg(), locs = C.locations || [], here = q.get('loc') || (location.pathname.match(/^\/([a-z0-9-]+)-shared-safari\/?$/) || [])[1], loc = locs.find(l => l.id === here) || locs.find(l => l.id === C.defaultLoc) || locs[0] || {};
     return { minSeats: C.minSeats, sharedSeats: C.sharedSeats, seats: C.sharedSeats, payWindowH: C.payWindowH, brand: C.brand, park: loc.name || '', tagline: String(loc.tagline || '').replace(/[.\s]+$/, ''), km: loc.radiusKm != null ? loc.radiusKm : C.radiusKm, ...extra };
   }
   const tok = (s, extra) => String(s).replace(/\{(\w+)\}/g, (m, k) => { const v = vars(extra)[k]; return v != null && v !== '' ? v : m });

@@ -74,6 +74,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 const PAGES_DIR = path.join(__dirname, 'pages');
 // Scripts and styles get ?v=<build> in their URLs, so every deploy is picked up immediately while unchanged builds stay cached.
 const BUILD = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 8) || Date.now().toString(36);
+app.locals.build = BUILD;
 const pageCache = new Map();
 function renderPage(file) {
   if (config.isProd && pageCache.has(file)) return pageCache.get(file);
@@ -93,8 +94,18 @@ const adminPage = file => U.wrap(async (req, res) => {
 
 // With private safaris switched off (Settings), the home page is the shared-safari landing page and /book/* goes home.
 const privateOn = async () => !!(await settings.load()).features.private;
-app.get('/', U.wrap(async (req, res) => page((await privateOn()) ? 'customer/index.html' : 'shared/landing.html')(req, res)));
-app.get('/safari', page('shared/landing.html'));
+const siteLib = require('./lib/site'), packagesSvc = require('./services/packages'), blogSvc = require('./services/blog');
+/** The home page: the banner (animated or the office's picture) and the packages, about and blog sections are filled in on the server. */
+const homePage = U.wrap(async (req, res) => {
+  const conf = await settings.load();
+  const html = renderPage('shared/landing.html')
+    .replace('<!--HERO_STYLE-->', siteLib.heroStyle(conf)).replace('<!--PACKAGES_SECTION-->', siteLib.homePackages(conf, await packagesSvc.load()))
+    .replace('<!--ABOUT_SECTION-->', siteLib.homeAbout(conf)).replace('<!--BLOG_SECTION-->', siteLib.homeBlog(conf, await blogSvc.listPublic({ limit: 3 })));
+  res.set('Cache-Control', 'no-cache').type('html').send(html);
+});
+app.get('/', U.wrap(async (req, res, next) => (await privateOn()) ? page('customer/index.html')(req, res) : homePage(req, res, next)));
+app.get('/safari', homePage);
+app.use(require('./routes/site'));
 app.get(['/book/*', '/booking'], U.wrap(async (req, res, next) => {
   if (await privateOn()) return next();
   if (req.path === '/booking' && req.query.code) return next(); // old private booking links keep working
@@ -125,11 +136,10 @@ app.get('/shared', U.wrap(async (req, res) => {
   }
   res.set('Cache-Control', 'no-cache').type('html').send(html);
 }));
-app.get('/parks/:id', (req, res) => res.redirect(301, '/shared?loc=' + encodeURIComponent(String(req.params.id).toLowerCase())));
-app.get('/sitemap.xml', U.wrap(async (req, res) => { const conf = await settings.load(); res.type('application/xml').set('Cache-Control', 'public, max-age=900').send(seo.sitemap(conf, settings.baseUrl(conf))); }));
+app.get('/sitemap.xml', U.wrap(async (req, res) => { const conf = await settings.load(); res.type('application/xml').set('Cache-Control', 'public, max-age=900').send(seo.sitemap(conf, settings.baseUrl(conf), await require('./services/blog').listPublic({ limit: 500 }))); }));
 
 app.get('/admin/login', (req, res) => { res.set('X-Robots-Tag', 'noindex, nofollow'); page('admin/login.html')(req, res); });
-const admin = { '/admin': 'dashboard', '/admin/bookings': 'private', '/admin/shared': 'shared', '/admin/payments': 'payments', '/admin/partners': 'vendors', '/admin/check-in': 'checkin', '/admin/settings': 'settings', '/admin/content': 'content' };
+const admin = { '/admin': 'dashboard', '/admin/bookings': 'private', '/admin/shared': 'shared', '/admin/payments': 'payments', '/admin/partners': 'vendors', '/admin/check-in': 'checkin', '/admin/settings': 'settings', '/admin/content': 'content', '/admin/packages': 'packages', '/admin/blog': 'blog' };
 app.get('/admin/bookings', U.wrap(async (req, res, next) => (await privateOn()) ? next() : res.redirect('/admin/shared')));
 for (const [route, f] of Object.entries(admin)) app.get(route, adminPage(`admin/${f}.html`));
 
@@ -159,6 +169,15 @@ app.get('/partner/job/:aid/:action', U.wrap(async (req, res) => {
   card(status === 'ACCEPTED' ? '✅' : '👍', status === 'ACCEPTED' ? 'Job accepted' : 'Job declined', status === 'ACCEPTED' ? 'Thank you! The office can see it now. Guest details are in your partner portal.' : 'No problem. The office will offer it to someone else.');
 }));
 // Owner-uploaded gallery photos (public, cached).
+/* Logo, favicon and banner picture. Without an upload the built-in icon is used. */
+const brandImage = (kind, fallback) => U.wrap(async (req, res) => {
+  const img = await require('./services/branding').image(kind);
+  if (!img) return fallback ? res.redirect(302, fallback) : res.status(404).end();
+  res.set({ 'Content-Type': img.mime, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'", 'Cross-Origin-Resource-Policy': 'same-origin' }).send(img.data);
+});
+app.get('/brand/logo', brandImage('logo', '/icons/icon-192.png'));
+app.get('/brand/hero', brandImage('hero', null));
+for (const [p, fb] of [['/brand/favicon.png', '/icons/favicon-64.png'], ['/favicon.ico', '/icons/favicon-64.png'], ['/brand/icon-192.png', '/icons/icon-192.png'], ['/brand/icon-512.png', '/icons/icon-512.png'], ['/brand/apple-touch-icon.png', '/icons/apple-touch-icon.png']]) app.get(p, brandImage('favicon', fb));
 app.get('/gallery/:id', U.wrap(async (req, res) => {
   const img = await require('./services/gallery').image(req.params.id);
   if (!img) return res.status(404).end();
@@ -171,10 +190,11 @@ app.get(['/partner', '/partner/login'], (req, res) => { res.set('X-Robots-Tag', 
 const manifest = (kind) => U.wrap(async (req, res) => {
   const conf = await settings.load();
   const brand = conf.business.name, priv = !!conf.features.private;
-  const icons = [
+  let icons = [
     { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     { src: '/icons/maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' }, { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ];
+  if ((conf.branding || {}).logoId || (conf.branding || {}).faviconId) icons = [{ src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }];
   const defs = {
     site: { name: brand, short_name: brand.split(' ').slice(0, 2).join(' ').slice(0, 14), description: priv ? 'Book private jeep safaris' : 'Book a seat on a shared jeep safari', start_url: '/?source=pwa', scope: '/', id: '/', theme_color: '#c0682a', background_color: '#fbf6ea',
       shortcuts: priv ? [{ name: 'Book a safari', url: '/book/session' }, { name: 'My booking', url: '/booking' }] : [{ name: 'Book a seat', url: '/shared' }] },

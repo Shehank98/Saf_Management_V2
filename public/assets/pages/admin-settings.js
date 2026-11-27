@@ -98,11 +98,18 @@ const SECTIONS = {
   <div class="lmap" id="pkmap" style="margin-top:${RO ? 12 : 0}px"></div><p class="tiny muted">Sri Lanka only. Search for the base, click the map or drag the pin. The ring is the free pickup range. Guests drop their hotel pin on the same map.</p>
   <div class="sec-t">Sessions at this park</div><p class="small muted">Leave a box empty to use the main time or price from "Sessions &amp; prices".</p>
   <div class="tblw"><table class="t"><thead><tr><th>Session</th><th>Starts</th><th>Ends</th><th>Pickup</th><th>Seat price (${GC})</th><th>On</th></tr></thead><tbody>${Object.entries(CONF.sessions).map(([k, s]) => { const o = (L.sessions || {})[k] || {}; return `<tr><td><b>${esc(s.short)}</b></td><td><input class="inp" type="time" id="ls_${k}_start" value="${esc(o.start || '')}" placeholder="${s.start}" ${dis}></td><td><input class="inp" type="time" id="ls_${k}_end" value="${esc(o.end || '')}" ${dis}></td><td><input class="inp" type="time" id="ls_${k}_pickup" value="${esc(o.pickup || '')}" ${dis}></td><td><input class="inp" type="number" min="0" id="ls_${k}_seat" value="${o.seat ?? ''}" placeholder="${s.seat}" ${dis}></td><td>${sw(`ls_${k}_on`, o.active !== false)}</td></tr>` }).join('')}</tbody></table></div>
-  <div class="sw" style="margin-top:12px"><div><b>Park is open for booking</b><div class="small muted">Off = hidden from the website. Existing trips stay.</div></div>${sw('lc_on', L.active !== false)}</div>`;
+  <div class="sw" style="margin-top:12px"><div><b>Park is open for booking</b><div class="small muted">Off = hidden from the website. Existing trips stay.</div></div>${sw('lc_on', L.active !== false)}</div>
+  <div class="sec-t">This park's own web page</div>
+  <p class="small muted">Every park gets its own page for Google: <b id="lc_url">${L.isNew ? '/…-shared-safari/' : `<a href="/${esc(L.id)}-shared-safari/" target="_blank" rel="noopener">/${esc(L.id)}-shared-safari/ ↗</a>`}</b>. ${L.isNew ? 'The address is made from the park name when you save.' : 'The address stays the same once the park exists.'} Prices and times above are shown on it automatically.</p>
+  <div class="field"><label for="lc_intro">About the park (a few sentences)</label><textarea class="inp" id="lc_intro" rows="4" maxlength="1200" placeholder="What makes this park special?" ${dis}>${esc((L.page || {}).intro || '')}</textarea></div>
+  <div class="g2f"><div class="field"><label for="lc_best">Best time to go</label><input class="inp" id="lc_best" maxlength="400" value="${esc((L.page || {}).bestTime || '')}" ${dis}></div>
+  <div class="field"><label for="lc_wild">Wildlife people may see (one per line)</label><textarea class="inp" id="lc_wild" rows="4" ${dis}>${esc(((L.page || {}).wildlife || []).join('\n'))}</textarea></div>
+  <div class="field"><label for="lc_seot">Google title (optional, up to 70 letters)</label><input class="inp" id="lc_seot" maxlength="70" value="${esc((L.page || {}).seoTitle || '')}" placeholder="Shared Jeep Safari in ${esc(L.name || 'this park')} | ${esc(CONF.business.name)}" ${dis}></div>
+  <div class="field"><label for="lc_seod">Google description (optional, up to 170 letters)</label><input class="inp" id="lc_seod" maxlength="170" value="${esc((L.page || {}).seoDesc || '')}" ${dis}></div></div>`;
   },
   () => {
     const L = curLoc();
-    return { id: L.isNew ? $('#lc_name').value : L.id, isNew: !!L.isNew, name: $('#lc_name').value, tagline: $('#lc_tag').value, office: $('#lc_office').value, fleet: num('lc_fleet'), radiusKm: num('pk_r'), lat: +$('#pk_lat').value, lng: +$('#pk_lng').value, active: isOn('lc_on'),
+    return { id: L.isNew ? $('#lc_name').value : L.id, isNew: !!L.isNew, name: $('#lc_name').value, tagline: $('#lc_tag').value, office: $('#lc_office').value, fleet: num('lc_fleet'), radiusKm: num('pk_r'), lat: +$('#pk_lat').value, lng: +$('#pk_lng').value, active: isOn('lc_on'), page: { intro: $('#lc_intro').value, bestTime: $('#lc_best').value, wildlife: $('#lc_wild').value, seoTitle: $('#lc_seot').value, seoDesc: $('#lc_seod').value },
       sessions: Object.fromEntries(Object.keys(CONF.sessions).map(k => [k, { start: $(`#ls_${k}_start`).value, end: $(`#ls_${k}_end`).value, pickup: $(`#ls_${k}_pickup`).value, seat: $(`#ls_${k}_seat`).value, active: isOn(`ls_${k}_on`) }])) };
   }, 'location',
   () => {
@@ -123,6 +130,32 @@ const SECTIONS = {
     }
     map.fitBounds(ring.getBounds().pad(0.3));
     setTimeout(() => map.invalidateSize(), 200);
+  }],
+
+  branding: ['Logo & home banner', () => `<h3>Logo, favicon & home banner</h3><p class="small muted" style="margin-bottom:12px">Your website name is set in <b>Business</b>. Here you choose the logo and little browser icon, and what moves (or doesn't) behind the home page title.</p>
+  <div id="br_pane"><p class="small muted">Loading…</p></div>`, () => ({}), 'branding',
+  async () => {
+    const send = async (kind, file) => { const fd = new FormData(); fd.append('file', file); const r = await fetch(`/api/admin/branding/${kind}`, { method: 'POST', body: fd, credentials: 'same-origin' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Upload failed'); return j };
+    const draw = async () => {
+      let d; try { d = await GET('/api/admin/branding') } catch (e) { $('#br_pane').innerHTML = `<p class="small" style="color:var(--bad)">${esc(e.message)}</p>`; return }
+      const pic = (kind, title, hint, url, has, ratio) => `<div class="card brc"><b>${title}</b><p class="tiny muted" style="margin:2px 0 10px">${hint}</p><div class="brprev ${ratio}">${has ? `<img src="${url}" alt="${title}">` : `<span class="muted small">${kind === 'favicon' && d.has.logo ? 'Using your logo' : 'Not set yet'}</span>`}</div>
+        ${RO ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn sm primary" style="cursor:pointer">${has ? 'Change' : 'Upload'}<input type="file" data-up="${kind}" accept="image/png,image/jpeg,image/webp${kind === 'logo' ? ',image/svg+xml' : ''}" hidden></label>${has ? `<button class="btn sm" data-rm="${kind}">Remove</button>` : ''}</div>`}</div>`;
+      const mode = d.settings.heroMode;
+      $('#br_pane').innerHTML = `<div class="brgrid">${pic('logo', 'Logo', 'Shown in the top bar of every page. A square or wide PNG with a clear background works best. Up to 2 MB.', d.logo, d.has.logo, 'wide')}${pic('favicon', 'Favicon (browser tab icon)', 'A small square picture (at least 192 × 192 px). If you skip it, your logo is used. Also the home-screen icon on phones.', d.favicon, d.has.favicon, 'sq')}</div>
+        <div class="sec-t">Home page banner</div>
+        <div class="seg" id="br_mode" style="margin-bottom:12px"><button type="button" data-m="animation" class="${mode === 'animation' ? 'on' : ''}">Animated safari scene</button><button type="button" data-m="image" class="${mode === 'image' ? 'on' : ''}">My own picture (still)</button></div>
+        <div class="card brc" id="br_hero" ${mode === 'image' ? '' : 'style="opacity:.55"'}><b>Background picture</b><p class="tiny muted" style="margin:2px 0 10px">A wide landscape photo (at least 1600 px wide). JPG, PNG or WebP, up to 6 MB. Text on top stays readable because the picture is darkened a little.</p>
+          <div class="brprev hero">${d.has.hero ? `<img src="${d.heroImage}" alt="Banner">` : '<span class="muted small">No picture yet</span>'}<i id="br_shade" style="opacity:${d.settings.heroOverlay}"></i></div>
+          ${RO ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center"><label class="btn sm primary" style="cursor:pointer">${d.has.hero ? 'Change picture' : 'Upload picture'}<input type="file" data-up="hero" accept="image/png,image/jpeg,image/webp" hidden></label>${d.has.hero ? '<button class="btn sm" data-rm="hero">Remove</button>' : ''}</div>
+          <div class="field" style="margin-top:12px;max-width:380px"><label for="br_ov">How dark: <b id="br_ovv">${Math.round(d.settings.heroOverlay * 100)}%</b></label><input type="range" id="br_ov" min="0" max="80" step="5" value="${Math.round(d.settings.heroOverlay * 100)}" style="width:100%"></div>`}</div>
+        ${RO ? '' : '<div style="margin-top:14px"><button class="btn primary" id="br_save">Save banner choice</button> <a class="btn" href="/" target="_blank" rel="noopener">See the home page ↗</a></div>'}`;
+      $$('[data-up]').forEach(i => i.onchange = () => { const f = i.files[0]; if (f) busy(i.closest('label'), async () => { try { await send(i.dataset.up, f); toast('Picture saved'); await reload().catch(() => { }); draw() } catch (e) { toastErr(e) } }) });
+      $$('[data-rm]').forEach(b => b.onclick = () => { if (confirm('Remove this picture?')) act(() => DEL(`/api/admin/branding/${b.dataset.rm}`), 'Picture removed').then(draw) });
+      let m = mode; $$('#br_mode [data-m]').forEach(b => b.onclick = () => { m = b.dataset.m; $$('#br_mode [data-m]').forEach(x => x.classList.toggle('on', x === b)); $('#br_hero').style.opacity = m === 'image' ? 1 : .55 });
+      const ov = $('#br_ov'); if (ov) ov.oninput = () => { $('#br_ovv').textContent = ov.value + '%'; $('#br_shade').style.opacity = ov.value / 100 };
+      const sv = $('#br_save'); if (sv) sv.onclick = () => act(() => PUT('/api/admin/branding', { heroMode: m, heroOverlay: (ov ? +ov.value : 40) / 100 }), 'Banner saved · live on the home page', sv).then(draw);
+    };
+    draw();
   }],
 
   gallery: ['Photo gallery', () => `<h3>Photo gallery</h3><p class="small muted" style="margin-bottom:12px">Photos shown in the gallery on your home page. Use your own safari photos (your jeeps, real sightings, happy guests). Until you add some, the site shows free-licence photos of Yala with credits.</p>
@@ -176,7 +209,7 @@ function render() {
     $$('#pane input,#pane select').forEach(i => i.addEventListener('input', () => dirty = true));
   }
   if (sec[4]) sec[4]();
-  const hasSave = (cur !== 'team' && cur !== 'gallery' && !RO) || (cur === 'team' && IS_OWNER);
+  const hasSave = (cur !== 'team' && cur !== 'gallery' && cur !== 'branding' && !RO) || (cur === 'team' && IS_OWNER);
   $('.savebar').style.display = hasSave ? '' : 'none';
 }
 $('#save').onclick = async e => {

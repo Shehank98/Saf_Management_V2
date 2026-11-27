@@ -60,7 +60,7 @@ async function adminData(req) {
     emails: conf.emails, partners: conf.partners,
     sessions: Object.fromEntries(Object.entries(conf.sessions).map(([k, s]) => [k, { name: s.name, short: s.short, start: s.start, end: s.end, pickup: s.pickup, pickupRaw: s.pickupRaw, time: s.time, jeep: s.jeep, seat: s.seat, active: s.active }])),
     extras: conf.extras, closed: conf.closed, features: conf.features,
-    locations: conf.locList.map(id => { const l = conf.locations[id]; return { id, name: l.name, tagline: l.tagline, office: l.office, lat: l.lat, lng: l.lng, radiusKm: l.radiusKm, fleet: l.fleet, active: l.active, sessions: l.raw }; }),
+    locations: conf.locList.map(id => { const l = conf.locations[id]; return { id, name: l.name, tagline: l.tagline, office: l.office, lat: l.lat, lng: l.lng, radiusKm: l.radiusKm, fleet: l.fleet, active: l.active, page: l.page || {}, sessions: l.raw }; }),
   };
   return {
     me: { id: req.admin.id, name: req.admin.name, email: req.admin.email, role: req.admin.role },
@@ -103,6 +103,34 @@ r.get('/activity', staff, U.wrap(async (req, res) => {
 }));
 
 r.get('/live', staff, (req, res) => live.subscribe(req, res));
+
+/* ---------------- Packages ---------------- */
+r.get('/packages', staff, U.wrap(async (req, res) => {
+  const conf = await settings.load(), svc = require('../services/packages'), d = await svc.load();
+  res.set('Cache-Control', 'no-store').json({ ...d, parks: conf.locList.map(id => conf.locations[id]).filter(Boolean).map(l => ({ id: l.id, name: l.name, active: l.active, sessions: Object.values(l.sessions).filter(s => s.active).map(s => ({ id: s.id, name: s.name, short: s.short, seat: s.seat })) })) });
+}));
+r.put('/packages', staff, U.wrap(async (req, res) => {
+  const n = await require('../services/packages').save(req.body || {});
+  await query('INSERT INTO activity_log(entity, entity_id, message, actor) VALUES($1,$2,$3,$4)', ['settings', 'packages', `Packages saved (${n})`, who(req)]);
+  res.json({ ok: true, count: n, ...(await require('../services/packages').load()) });
+}));
+
+/* ---------------- Blog ---------------- */
+const blogUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 1 } });
+r.get('/blog', staff, U.wrap(async (req, res) => res.set('Cache-Control', 'no-store').json({ posts: await require('../services/blog').adminList() })));
+r.get('/blog/:id', staff, U.wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await require('../services/blog').adminGet(req.params.id))));
+r.post('/blog', staff, U.wrap(async (req, res) => { const id = await require('../services/blog').save(null, req.body || {}, req.admin.name); res.status(201).json({ ok: true, id }); }));
+r.put('/blog/:id', staff, U.wrap(async (req, res) => { const id = await require('../services/blog').save(req.params.id, req.body || {}, req.admin.name); res.json({ ok: true, id }); }));
+r.delete('/blog/:id', staff, U.wrap(async (req, res) => { await require('../services/blog').remove(req.params.id); res.json({ ok: true }); }));
+r.post('/blog-image', staff, blogUpload.single('file'), U.wrap(async (req, res) => res.status(201).json(await require('../services/blog').addImage(req.file))));
+r.post('/blog-preview', staff, U.wrap(async (req, res) => res.json({ html: require('../services/blog').render((req.body || {}).body) })));
+
+/* ---------------- Branding: logo, favicon, home banner ---------------- */
+const brandUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 1 } });
+r.get('/branding', staff, U.wrap(async (req, res) => res.set('Cache-Control', 'no-store').json(await require('../services/branding').adminView())));
+r.put('/branding', staff, U.wrap(async (req, res) => { await require('../services/branding').saveOptions(req.body || {}); res.json({ ok: true, ...(await require('../services/branding').adminView()) }); }));
+r.post('/branding/:kind', staff, brandUpload.single('file'), U.wrap(async (req, res) => { const b = require('../services/branding'); await b.upload(req.params.kind, req.file); res.status(201).json({ ok: true, ...(await b.adminView()) }); }));
+r.delete('/branding/:kind', staff, U.wrap(async (req, res) => { const b = require('../services/branding'); await b.removeKind(req.params.kind); res.json({ ok: true, ...(await b.adminView()) }); }));
 
 /* ---------------- Website text ---------------- */
 r.get('/content', staff, U.wrap(async (req, res) => {
@@ -255,14 +283,16 @@ r.put('/settings/:section', owner, U.wrap(async (req, res) => {
       if (o.seat !== '' && o.seat != null && Number.isFinite(+o.seat)) x.seat = num(o.seat, 0, 1_000_000, 0);
       sess[sid] = x;
     }
-    const vals = [id, name, str(b.tagline, 120), str(b.office, 200), +b.lat, +b.lng, num(b.radiusKm, 0.5, 100, 7), num(b.fleet, 1, 200, 4), JSON.stringify(sess), b.active !== false];
+    const pg = b.page || {};
+    const page = { intro: str(pg.intro, 1200), bestTime: str(pg.bestTime, 400), seoTitle: str(pg.seoTitle, 70), seoDesc: str(pg.seoDesc, 170), wildlife: (Array.isArray(pg.wildlife) ? pg.wildlife : String(pg.wildlife || '').split('\n')).map(x => str(x, 60)).filter(Boolean).slice(0, 14) };
+    const vals = [id, name, str(b.tagline, 120), str(b.office, 200), +b.lat, +b.lng, num(b.radiusKm, 0.5, 100, 7), num(b.fleet, 1, 200, 4), JSON.stringify(sess), b.active !== false, JSON.stringify(page)];
     if (b.isNew) {
       if (conf.locations[id]) throw U.conflict('A park with that name already exists.');
-      await query(`INSERT INTO locations(id,name,tagline,office,base_lat,base_lng,radius_km,fleet,sessions,active,sort) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,(SELECT COALESCE(MAX(sort),0)+1 FROM locations))`, vals);
+      await query(`INSERT INTO locations(id,name,tagline,office,base_lat,base_lng,radius_km,fleet,sessions,active,page,sort) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,(SELECT COALESCE(MAX(sort),0)+1 FROM locations))`, vals);
     } else {
       if (!conf.locations[id]) throw U.notFound('Park not found');
       if (b.active === false && conf.locList.filter(x => conf.locations[x].active && x !== id).length === 0) throw U.bad('Keep at least one park switched on.');
-      await query(`UPDATE locations SET name=$2, tagline=$3, office=$4, base_lat=$5, base_lng=$6, radius_km=$7, fleet=$8, sessions=$9, active=$10 WHERE id=$1`, vals);
+      await query(`UPDATE locations SET name=$2, tagline=$3, office=$4, base_lat=$5, base_lng=$6, radius_km=$7, fleet=$8, sessions=$9, active=$10, page=$11 WHERE id=$1`, vals);
     }
   } else if (sec === 'shared') {
     const seats = num(b.seats, 2, 12, 6);

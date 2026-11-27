@@ -423,18 +423,18 @@ test('private switch: off hides private pages and refuses private bookings', asy
 });
 
 test('parks: each park has its own jeeps, seat price and base; trips open at the right park', async () => {
-  const add = await admin('PUT', '/api/admin/settings/location', { isNew: true, id: 'Udawalawe', name: 'Udawalawe', lat: 6.4747, lng: 80.8987, radiusKm: 5, fleet: 1, sessions: { morning: { seat: 6000, start: '06:00' } } });
+  const add = await admin('PUT', '/api/admin/settings/location', { isNew: true, id: 'Minneriya', name: 'Minneriya', lat: 6.4747, lng: 80.8987, radiusKm: 5, fleet: 1, sessions: { morning: { seat: 6000, start: '06:00' } } });
   assert.equal(add.status, 200);
   assert.equal((await admin('PUT', '/api/admin/settings/location', { isNew: true, id: 'paris', name: 'Paris', lat: 48.85, lng: 2.35 })).status, 400, 'base must be in Sri Lanka');
   const month = U.addDays(U.todayStr(), 12).slice(0, 7);
-  const cal = await api('GET', `/api/shared-trips?month=${month}&session=morning&loc=udawalawe`);
+  const cal = await api('GET', `/api/shared-trips?month=${month}&session=morning&loc=minneriya`);
   assert.equal(cal.status, 200); assert.equal(cal.json.price, 6000);
   const date = U.addDays(U.todayStr(), 12);
-  const j = await api('POST', '/api/shared-trips/open', { date, ses: 'morning', loc: 'udawalawe' });
+  const j = await api('POST', '/api/shared-trips/open', { date, ses: 'morning', loc: 'minneriya' });
   assert.equal(j.status, 200);
   const t = (await query('SELECT * FROM shared_trips WHERE id=$1', [j.json.id])).rows[0];
-  assert.equal(t.location_id, 'udawalawe'); assert.equal(t.seat_price, 6000);
-  const v = (await api('GET', `/api/shared/${t.id}`)).json; assert.equal(v.locName, 'Udawalawe');
+  assert.equal(t.location_id, 'minneriya'); assert.equal(t.seat_price, 6000);
+  const v = (await api('GET', `/api/shared/${t.id}`)).json; assert.equal(v.locName, 'Minneriya');
   assert.match(v.time, /6:00 AM/);
 });
 
@@ -753,7 +753,7 @@ test('park pages: each park has its own date page with its own title and search 
   const y = await page('?loc=yala');
   assert.equal(y.status, 200);
   assert.match(y.html, /<title>[^<]*Yala National Park[^<]*<\/title>/);
-  assert.match(y.html, /rel="canonical" href="[^"]*\/shared\?loc=yala"/);
+  assert.match(y.html, /rel="canonical" href="[^"]*\/yala-shared-safari\/"/);
   assert.match(y.html, /application\/ld\+json/); assert.match(y.html, /FAQPage/);
   assert.match(y.html, /<div id="locWrap" hidden>/, 'no park switch on a park page');
   assert.match(y.html, /id="seoh"/, 'readable text for search engines');
@@ -761,9 +761,9 @@ test('park pages: each park has its own date page with its own title and search 
   assert.equal(generic.status, 200); assert.doesNotMatch(generic.html, /id="seoh"/);
   const bad = await page('?loc=narnia');
   assert.equal(bad.status, 302); assert.match(bad.loc, /\/shared/); assert.doesNotMatch(bad.loc, /narnia/);
-  assert.equal((await fetch(base + '/parks/yala', { redirect: 'manual' })).status, 301);
+  const pr = await fetch(base + '/parks/yala', { redirect: 'manual' }); assert.equal(pr.status, 301); assert.match(pr.headers.get('location'), /yala-shared-safari/);
   const sm = await (await fetch(base + '/sitemap.xml')).text();
-  assert.match(sm, /<loc>[^<]*\/shared\?loc=yala<\/loc>/);
+  assert.match(sm, /<loc>[^<]*\/yala-shared-safari\/<\/loc>/);
   assert.match(await (await fetch(base + '/robots.txt')).text(), /Sitemap: .*\/sitemap\.xml/);
 });
 
@@ -799,4 +799,76 @@ test('website text: the office edits page text, only real changes are stored, th
   const back = await admin('PUT', '/api/admin/content', { values: {} });
   assert.deepEqual(back.json.values, {});
   assert.match(await fetch(base + '/shared?loc=yala').then(r => r.text()), /data-c="park\.h2">Yala National Park safari with /);
+});
+
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const upload = (path, field = 'file', type = 'image/png', buf = PNG1) => { const fd = new FormData(); fd.append(field, new Blob([buf], { type }), 'pic.png'); return fetch(base + path, { method: 'POST', headers: { Cookie: adminCookie }, body: fd }); };
+
+test('website pages: a page for every park (new parks too), packages, how it works, about us, and the home sections in the right order', async () => {
+  const get = async p => { const r = await fetch(base + p, { redirect: 'manual' }); return { status: r.status, html: await r.text(), loc: r.headers.get('location') }; };
+  const y = await get('/yala-shared-safari/');
+  assert.equal(y.status, 200); assert.match(y.html, /<h1[^>]*>Shared Jeep Safari in Yala National Park<\/h1>/); assert.match(y.html, /application\/ld\+json/); assert.match(y.html, /href="\/shared\?loc=yala"/);
+  assert.equal((await get('/udawalawe-shared-safari/')).status, 200); assert.equal((await get('/wilpattu-shared-safari/')).status, 200);
+  assert.equal((await get('/narnia-shared-safari/')).status, 404);
+  assert.equal((await get('/yala-shared-safari')).status, 301, 'trailing slash is added');
+  assert.equal((await admin('PUT', '/api/admin/settings/location', { isNew: true, id: 'Kumana', name: 'Kumana National Park', lat: 6.5, lng: 81.6, radiusKm: 6, fleet: 2, page: { intro: 'A quiet bird park.', wildlife: 'Birds\nElephants' } })).status, 200);
+  const k = await get('/kumana-national-park-shared-safari/'); const k2 = await get('/kumana-shared-safari/');
+  assert.ok(k2.status === 200 || k.status === 200, 'a new park gets its own address from its name');
+  assert.match((k2.status === 200 ? k2 : k).html, /A quiet bird park\./);
+  assert.match(await fetch(base + '/sitemap.xml').then(r => r.text()), /kumana[^<]*-shared-safari\//);
+  for (const p of ['/safari-packages/', '/how-shared-safaris-work/', '/about-us/', '/blog/']) assert.equal((await get(p)).status, 200, p);
+  assert.match((await get('/safari-packages/')).html, /LKR 7,500/);
+  const home = (await get('/safari')).html, at = id => home.indexOf(`id="${id}"`);
+  assert.ok(at('parks') > 0 && at('parks') < at('packages') && at('packages') < at('how') && at('how') < at('gallery') && at('gallery') < at('about') && at('about') < at('blog'), 'parks, packages, how it works, gallery, about, blog');
+});
+
+test('packages: Premium gets its own price per park and session; Budget follows the seat price', async () => {
+  const a = await admin('GET', '/api/admin/packages');
+  assert.equal(a.status, 200); assert.ok(a.json.packages.find(p => p.id === 'budget' && p.base)); assert.ok(a.json.parks.find(p => p.id === 'yala'));
+  assert.equal((await api('GET', '/api/admin/packages')).status, 401, 'staff only');
+  const premium = { ...a.json.packages.find(p => p.id === 'premium'), items: ['Naturalist guide', 'Meal pack', 'Binoculars'] };
+  const save = await admin('PUT', '/api/admin/packages', { packages: [a.json.packages.find(p => p.id === 'budget'), premium, { name: 'Family', tagline: 'For groups', items: ['Kids price'] }], prices: [{ package: 'premium', loc: 'yala', ses: 'evening', price: 4000 }, { package: 'premium', loc: 'minneriya', ses: 'morning', price: 5000 }, { package: 'premium', loc: 'yala', ses: 'morning', price: -5 }, { package: 'premium', loc: 'nope', ses: 'morning', price: 999 }] });
+  assert.equal(save.status, 200); assert.equal(save.json.count, 3);
+  assert.deepEqual(save.json.prices.filter(p => p.package === 'premium').map(p => `${p.loc}/${p.ses}/${p.price}`).sort(), ['minneriya/morning/5000', 'yala/evening/4000'], 'bad rows are ignored');
+  assert.ok(save.json.packages.find(p => p.id === 'family'), 'a new package gets an address-style id');
+  const park = await fetch(base + '/yala-shared-safari/').then(r => r.text());
+  assert.match(park, /Premium/); assert.match(park, /LKR 4,000/); assert.match(park, /Naturalist guide/);
+  assert.match(await fetch(base + '/minneriya-shared-safari/').then(r => r.text()), /LKR 5,000/);
+  assert.equal((await admin('PUT', '/api/admin/packages', { packages: [{ name: '' }] })).status, 400, 'every package needs a name');
+});
+
+test('blog: drafts stay hidden, published posts get their own page and search data, writing is escaped', async () => {
+  assert.equal((await api('POST', '/api/admin/blog', { title: 'x' })).status, 401, 'staff only');
+  const c = await admin('POST', '/api/admin/blog', { title: 'Best time to see leopards', body: '## When to go\n\nEarly **morning** is best.\n\n- bring water\n- be quiet\n\n<script>alert(1)</script> [Yala](https://example.com)', excerpt: 'Leopard tips', category: 'Wildlife guide', published: false });
+  assert.equal(c.status, 201); const id = c.json.id;
+  assert.equal((await fetch(base + '/blog/best-time-to-see-leopards/')).status, 404, 'a draft is not public');
+  assert.equal((await admin('POST', '/api/admin/blog', { title: 'Another', slug: 'best-time-to-see-leopards' })).status, 409, 'web address already used');
+  const cover = await upload('/api/admin/blog-image'); assert.equal(cover.status, 201); const img = await cover.json();
+  assert.equal((await upload('/api/admin/blog-image', 'file', 'text/html', Buffer.from('<b>x</b>'))).status, 400, 'pictures only');
+  assert.equal((await admin('PUT', `/api/admin/blog/${id}`, { title: 'Best time to see leopards', body: '## When to go\n\nEarly **morning** is best.\n\n- bring water\n- be quiet\n\n<script>alert(1)</script> [Yala](https://example.com)', excerpt: 'Leopard tips', category: 'Wildlife guide', coverId: img.id, published: true })).status, 200);
+  const page = await fetch(base + '/blog/best-time-to-see-leopards/').then(r => r.text());
+  assert.match(page, /<h2>When to go<\/h2>/); assert.match(page, /<strong>morning<\/strong>/); assert.match(page, /<li>bring water<\/li>/);
+  assert.doesNotMatch(page, /<script>alert/); assert.match(page, /BlogPosting/); assert.match(page, new RegExp(`/media/${img.id}`));
+  assert.match(await fetch(base + '/blog/').then(r => r.text()), /Best time to see leopards/);
+  assert.match(await fetch(base + '/safari').then(r => r.text()), /Best time to see leopards/, 'newest posts are on the home page');
+  assert.match(await fetch(base + '/sitemap.xml').then(r => r.text()), /blog\/best-time-to-see-leopards\//);
+  assert.equal((await fetch(base + `/media/${img.id}`)).status, 200);
+  assert.equal((await admin('DELETE', `/api/admin/blog/${id}`)).status, 200);
+  assert.equal((await fetch(base + '/blog/best-time-to-see-leopards/')).status, 404);
+});
+
+test('branding: logo and favicon uploads, hero picture mode needs a picture, fallbacks when nothing is uploaded', async () => {
+  assert.equal((await fetch(base + '/brand/logo', { redirect: 'manual' })).status, 302, 'built-in icon until a logo is uploaded');
+  assert.equal((await upload('/api/admin/branding/logo', 'file', 'image/png')).status, 201);
+  const logo = await fetch(base + '/brand/logo'); assert.equal(logo.status, 200); assert.equal(logo.headers.get('content-type'), 'image/png'); assert.match(logo.headers.get('content-security-policy'), /sandbox/);
+  assert.equal((await fetch(base + '/brand/favicon.png')).status, 200, 'the logo is the favicon until a favicon is uploaded');
+  assert.ok((await fetch(base + '/api/config.js').then(r => r.text())).includes('"logo":"/brand/logo?v='));
+  assert.equal((await upload('/api/admin/branding/logo', 'file', 'application/pdf')).status, 400);
+  assert.equal((await admin('PUT', '/api/admin/branding', { heroMode: 'image' })).status, 400, 'no picture yet');
+  assert.equal((await upload('/api/admin/branding/hero')).status, 201);
+  assert.equal((await admin('PUT', '/api/admin/branding', { heroMode: 'image', heroOverlay: 0.5 })).status, 200);
+  assert.match(await fetch(base + '/safari').then(r => r.text()), /\/brand\/hero\?v=\d+/, 'the home page uses the picture instead of the animation');
+  assert.equal((await admin('DELETE', '/api/admin/branding/hero')).json.settings.heroMode, 'animation');
+  assert.equal((await admin('DELETE', '/api/admin/branding/logo')).status, 200);
+  assert.equal((await fetch(base + '/brand/logo', { redirect: 'manual' })).status, 302);
 });

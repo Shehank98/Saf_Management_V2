@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Packages – Admin</title>
+<meta name="theme-color" content="#2b2118">
+<link rel="manifest" href="/admin.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
+<link rel="stylesheet" href="/assets/admin.css">
+<link rel="stylesheet" href="/assets/pwa.css">
+<style>
+.pkcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.pkc{padding:16px;display:grid;gap:10px;align-content:start}
+.pkc .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pkc textarea{min-height:120px;resize:vertical}
+.pkc.off{opacity:.65}
+.mx{margin-top:10px}.mx h4{margin:0 0 8px;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mxw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.mxt{border-collapse:collapse;width:100%;min-width:480px}.mxt th,.mxt td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.mxt tr:last-child td{border-bottom:0}
+.mxt th{font:800 11px Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--paper)}
+.mxt td input{width:120px;min-height:40px;padding:6px 10px}
+.mxt td .na{color:var(--muted)}
+.savebar2{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--paper);border-top:1px solid var(--line);margin-top:18px}
+.savebar2 .st{flex:1;font-size:13.5px;color:var(--muted)}.savebar2 .st.dirty{color:var(--warn);font-weight:700}
+</style>
+</head>
+<body>
+<main id="content">
+  <div class="note" style="margin-bottom:14px">Packages (for example Budget and Premium) are shown on the home page, the <b>Packages</b> page and each park's page. Type a price for every park and session where a package is offered. Leave a box empty if it is not offered there.</div>
+  <div id="pane"><p class="small muted">Loading…</p></div>
+  <div class="savebar2"><span class="st" id="st">No changes</span><button class="btn" id="undo" disabled>Undo changes</button><button class="btn primary" id="save" disabled>Save packages</button></div>
+</main>
+
+<script defer src="/api/admin/data.js"></script>
+<script defer src="/assets/core.js"></script>
+<script defer src="/assets/admin.js"></script>
+<script defer src="/assets/pages/admin-packages.js"></script>
+</body>
+</html>
