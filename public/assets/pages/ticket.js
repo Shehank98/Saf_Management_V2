@@ -63,20 +63,66 @@ async function load() {
   const bal = shared ? 0 : t.balance, done = shared ? t.done : t.rawStatus === 'COMPLETED';
   const statusText = done ? 'Used · safari completed' : started ? `Trip started at ${startedAt} · enjoy!` : `Valid · ${bal > 0 ? 'pay ' + fmt(bal) + ' at pickup' : 'fully paid'}`;
   TK = { rows, statusText, s };
-  const html = rows.map(([k, v]) => `<div>${k}<b>${esc(v)}</b></div>`).join('');
-  $('#root').innerHTML = `<div class="tk"><div class="art"><div class="sun"></div><div class="ttl"><span>Safari e-ticket</span><b>${esc(BRAND)}</b></div><div class="h1"></div><div class="h2"></div><div class="jp">${JEEP('#3f4a28', 70, 44)}</div></div>
-  ${pickupBanner(t, started)}${started && !done ? `<div class="onway"><span class="paw">🐾</span><div><b>Your safari is under way!</b><div class="small">Started ${startedAt} · back around ${s.end}</div></div></div>` : ''}<div class="sec"><div class="kv">${html}</div></div>
-  <div class="tear"></div>
-  <div class="sec"><div class="qrwrap qr">${qrSVG(ticketUrl())}</div><div class="code">${esc(code)}</div>
-  <div class="state">${done ? '<span class="tag">Used · safari completed</span>' : started ? `<span class="tag live">${esc(statusText)}</span>` : `<span class="tag ok">${esc(statusText)}</span>`}</div>
-  <p class="small muted" style="text-align:center;margin:10px 0 0">Show this QR to your driver at pickup. Be ready by ${s.pickup}.</p></div></div>
-  <div class="acts noprint"><button class="btn primary" id="dl">⬇ Download ticket (JPG)</button>${shared ? '' : `<a class="btn" href="${link('my-booking.html', { code, k: K }, false)}">Manage booking</a>`}${t.staff && !started ? '<button class="btn ok" id="ci">Check in this guest</button>' : ''}</div>
-  <p class="tiny muted noprint" style="text-align:center;margin-top:12px">No signal in the park? Download the picture now and show it from your photos.</p><div id="ciRes" class="noprint" style="margin-top:12px"></div>`;
-  drawPickupMap(t);
+  $('#root').innerHTML = walletTicket(t, s, shared, started, done, statusText, bal);
+  drawPickupMap(t); tickCountdown();
   $('#dl').onclick = downloadJpg;
   const ci = $('#ci');
   if (ci) ci.onclick = () => busy(ci, async () => { const r = await POST('/api/checkin', { code, sig: K }); $('#ciRes').innerHTML = scanResultHTML(r); if (r.kind === 'ok') { toast('Trip started · guest emailed'); lastSig = ''; load() } });
 }
+
+/* ---------- The ticket: a wallet card with the park photo, plus the countdown and the safari-day plan ---------- */
+const PARK_PHOTO = { yala: '02', udawalawe: '03', wilpattu: '05', minneriya: '01' };
+const to24 = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i); if (!m) return null; let h = +m[1]; if (m[3]) { h %= 12; if (/pm/i.test(m[3])) h += 12 } return h * 60 + +m[2] };
+const fmt12m = mins => { mins = (mins + 1440) % 1440; const h = Math.floor(mins / 60), m = mins % 60; return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` };
+let cdAt = 0;
+function walletTicket(t, s0, shared, started, done, statusText, bal) {
+  const L = (CFG.locations || []).find(l => l.id === (t.loc || CFG.defaultLoc)) || (CFG.locations || [])[0] || { name: '', sessions: {} };
+  const s = { ...s0, ...((L.sessions || {})[t.ses] || {}) }, park = String(L.name || '').replace(/ National Park$/, '') || 'Safari';
+  const photo = `/assets/gallery/${PARK_PHOTO[L.id] || '01'}-s.jpg`, logo = (CFG.branding && CFG.branding.logo) || '/icons/logo.png';
+  const pick = to24(s.pickup), start = to24(String(s.time || '').split(' - ')[0]), end = to24(String(s.time || '').split(' - ')[1]);
+  const from = shared ? (t.from || (t.pickup && t.pickup.me && t.pickup.me.hotel) || '') : (t.pmode === 'hotel' ? t.hotel : '');
+  const where = from || (L.office ? `our office, ${L.office}` : 'our office');
+  cdAt = !started && !done && pick != null ? new Date(`${t.date}T${String(Math.floor(pick / 60)).padStart(2, '0')}:${String(pick % 60).padStart(2, '0')}:00+05:30`).getTime() : 0;
+  const tag = done ? '<span class="wt-st used">Used · completed</span>' : started ? `<span class="wt-st live">Trip started ${esc(t.startedAt || '')}</span>` : `<span class="wt-st">✓ ${esc(statusText.replace(/^Valid · /, 'Valid · '))}</span>`;
+  const f = (k, v, wide) => `<div class="${wide ? 'wide' : ''}"><span class="wt-k">${k}</span><b>${esc(v)}</b></div>`;
+  const fields = shared
+    ? [f('Pickup', s.pickup), f('Seat' + (t.seats.length > 1 ? 's' : ''), t.seats.join(', ')), f('Safari starts', start != null ? fmt12m(start) : (s.short || '')), f('Passenger', t.name, 1), f('Pickup from', from || 'Our office', 1)]
+    : [f('Pickup', s.pickup), f('Group', `${ppl(t.guests)}`), f('Jeeps', String(t.jeeps)), f('Lead guest', t.name, 1), f('Pickup from', t.pmode === 'hotel' ? t.hotel : 'Our office', 1)];
+  const plan = [['Day before', 'We email your driver\'s name and jeep number.'],
+    pick != null ? [fmt12m(pick - 15), `Be ready at ${esc(where)}.`] : null,
+    pick != null ? [fmt12m(pick), 'Pickup. Show this QR to your driver.'] : null,
+    start != null ? [fmt12m(start), `Into ${esc(L.name || 'the park')} 🐾`] : null,
+    end != null ? [fmt12m(end), 'Safari ends, then back to your pickup point.'] : null].filter(Boolean);
+  return `<div class="wt-wrap">
+  <article class="wt" aria-label="Your e-ticket">
+    <div class="wt-ph"><img src="${photo}" alt="${esc(L.name || 'Safari')}">
+      <div class="wt-top"><img class="wt-logo" src="${esc(logo)}" alt=""><b>${esc(BRAND)}</b><span>${shortDate(t.date)}</span></div>
+      <div class="wt-in">${tag}<h1>${esc(park)} · ${esc(s.short || 'Safari')}</h1></div></div>
+    ${pickupBanner(t, started)}${started && !done ? `<div class="onway"><span class="paw">🐾</span><div><b>Your safari is under way!</b><div class="small">Started ${esc(t.startedAt || '')} · back around ${esc(s.end ? fmt12m(to24(s.end)) : '')}</div></div></div>` : ''}
+    <div class="wt-f">${fields.join('')}</div>
+    <div class="wt-qr"><div class="qrwrap qr">${qrSVG(ticketUrl())}</div><div class="code">${esc(code)}</div>
+      <p class="wt-hint">${bal > 0 ? `Pay <b>${fmt(bal)}</b> at pickup · ` : ''}Show this QR to your driver</p></div>
+  </article>
+  <aside class="wt-side">
+    ${cdAt && cdAt > Date.now() ? `<div class="wt-cd" id="cd" aria-live="off"><span class="wt-k">Your pickup is in</span><div class="wt-cdg"><div><b id="cdD">00</b><span>days</span></div><div><b id="cdH">00</b><span>hours</span></div><div><b id="cdM">00</b><span>min</span></div><div><b id="cdS">00</b><span>sec</span></div></div></div>` : ''}
+    ${!done ? `<div class="wt-plan"><h2>Safari day plan</h2><ol>${plan.map(([w, d]) => `<li><b>${w}</b><span>${d}</span></li>`).join('')}</ol></div>` : ''}
+    <div class="acts noprint"><button class="btn primary" id="dl">⬇ Save ticket</button>${shared ? `<a class="btn" target="_blank" rel="noopener" href="${calLink(t, s, L)}">📅 Calendar</a>` : `<a class="btn" href="${link('my-booking.html', { code, k: K }, false)}">Manage booking</a>`}${t.staff && !started ? '<button class="btn ok" id="ci" style="grid-column:1/-1">Check in this guest</button>' : ''}</div>
+    <p class="tiny muted noprint" style="text-align:center;margin:10px 0 0">No signal in the park? Save the picture now and show it from your photos.</p><div id="ciRes" class="noprint" style="margin-top:12px"></div>
+  </aside></div>`;
+}
+function calLink(t, s, L) {
+  const p = to24(s.pickup), e = to24(String(s.time || '').split(' - ')[1]); if (p == null || e == null) return '#';
+  const c = m => t.date.replace(/-/g, '') + 'T' + String(Math.floor(m / 60)).padStart(2, '0') + String(m % 60).padStart(2, '0') + '00';
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Safari · ' + (L.name || ''))}&dates=${c(p)}/${c(e)}&ctz=Asia%2FColombo&details=${encodeURIComponent('E-ticket: ' + ticketUrl())}`;
+}
+let cdTimer = 0;
+function tickCountdown() {
+  clearInterval(cdTimer); if (!$('#cd')) return;
+  const run = () => { const ms = cdAt - Date.now(); if (ms <= 0) { const c = $('#cd'); if (c) c.remove(); clearInterval(cdTimer); return }
+    const p = n => String(n).padStart(2, '0'); $('#cdD').textContent = p(Math.floor(ms / 864e5)); $('#cdH').textContent = p(Math.floor(ms / 36e5) % 24); $('#cdM').textContent = p(Math.floor(ms / 6e4) % 60); $('#cdS').textContent = p(Math.floor(ms / 1e3) % 60) };
+  run(); cdTimer = setInterval(run, 1000);
+}
+
 /* Shared jeeps: where is my driver? Shown while the driver is on the way to this guest. */
 function pickupBanner(t, started) {
   const pk = t.kind === 'shared' && !started && t.ok ? t.pickup : null;

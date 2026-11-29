@@ -164,7 +164,7 @@ r.get('/ticket/:code', limits.poll, U.wrap(async (req, res) => {
   const t = (await query('SELECT * FROM shared_trips WHERE id=$1', [seats[0].trip_id])).rows[0];
   const ok = seats.every(s => s.status === 'PAID') && t.status !== 'CANCELLED';
   res.set('Cache-Control', 'no-store').json({
-    kind: 'shared', code, trip: t.id, date: t.date, ses: t.session_id, name: seats[0].name, seats: seats.map(s => s.seat_no), ok,
+    kind: 'shared', code, trip: t.id, loc: t.location_id, from: seats[0].hotel_name || '', date: t.date, ses: t.session_id, name: seats[0].name, seats: seats.map(s => s.seat_no), ok,
     started: ['STARTED', 'COMPLETED'].includes(t.status), startedAt: t.started_at ? U.hhmm(t.started_at) : '', done: t.status === 'COMPLETED', staff,
     rawStatus: t.status, paidSeats: seats.filter(s => s.status === 'PAID').length, minSeats: t.min_seats,
     pickup: await pickupFor(t, seats),

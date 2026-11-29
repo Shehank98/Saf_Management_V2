@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/assets/pwa.css">
 <style>
-main.wrap{padding:24px 16px 60px;max-width:460px}
+main.wrap{padding:24px 16px 60px;max-width:960px}
 .tk{background:var(--card);border-radius:22px;box-shadow:var(--shadow);overflow:hidden;border:1px solid var(--line);animation:fade .6s ease both}
 .tk .art{position:relative;height:150px;background:linear-gradient(180deg,#f7c77e,#f19a5a 70%,#d89a5b);overflow:hidden;color:#2b160a}
 .tk .art .sun{position:absolute;right:40px;top:40px;width:60px;height:60px;border-radius:50%;background:#ffe7a8;box-shadow:0 0 50px 20px rgba(255,220,140,.6)}
@@ -48,6 +48,46 @@ main.wrap{padding:24px 16px 60px;max-width:460px}
 .pk{margin:12px 16px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
 .pk.nx{border:2px solid var(--info);background:var(--info-bg)}.pk.ok{background:var(--ok-bg);border-color:transparent}
 .pkmap{height:220px;border-radius:12px;overflow:hidden;margin-top:10px;border:1px solid var(--line)}
+
+/* ---------- wallet-card ticket with the park photo ---------- */
+.wt-wrap{display:grid;grid-template-columns:400px minmax(0,1fr);gap:32px;align-items:start}
+.wt{border-radius:24px;overflow:hidden;background:linear-gradient(170deg,#3f5a2e,#2a3d1e);color:#f3f7e6;box-shadow:0 26px 60px rgba(30,45,20,.35);animation:fade .6s ease both}
+.wt-ph{position:relative;height:210px;color:#fff8ee}
+.wt-ph>img{width:100%;height:100%;object-fit:cover;display:block}
+.wt-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,9,5,.55),rgba(14,9,5,.05) 40%,rgba(30,45,20,.92))}
+.wt-top{position:absolute;z-index:1;left:14px;right:14px;top:12px;display:flex;align-items:center;gap:9px;font-size:13px}
+.wt-top b{font:700 14px Fraunces,Georgia,serif}.wt-top span{margin-left:auto;font-weight:700}
+.wt-logo{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#fbf6ea;border:2px solid #f3e8d0}
+.wt-in{position:absolute;z-index:1;left:16px;right:16px;bottom:12px}
+.wt-in h1{font:700 30px/1.1 Fraunces,Georgia,serif;margin:6px 0 0;color:#fff8ee}
+.wt-st{display:inline-block;font-size:12px;font-weight:800;padding:5px 10px;border-radius:99px;background:#3a6f34;color:#fff}
+.wt-st.live{background:#2f6a8a}.wt-st.used{background:#6f604f}
+.wt-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;padding:16px 18px 18px}
+.wt-f .wide{grid-column:1/-1}
+.wt-k{display:block;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#b9cc9a}
+.wt-f b{display:block;font-size:16.5px;margin-top:2px;word-break:break-word}
+.wt-qr{background:#f3f7e6;color:#2b2118;padding:18px 18px 16px;text-align:center}
+.wt-qr .qrwrap{max-width:200px;border:0;box-shadow:0 0 0 1px #dfe6c9}
+.wt-qr .code{font-size:20px;margin-top:8px}
+.wt-hint{margin:6px 0 0;font-size:12.5px;color:#5b6b3a}
+.wt .pk{margin:12px 14px 0;color:var(--ink)}.wt .onway{color:var(--ink)}
+.wt-side{display:grid;gap:16px}
+.wt-cd .wt-k{color:var(--muted);margin-bottom:8px}
+.wt-cdg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.wt-cdg div{padding:12px 4px;border-radius:14px;background:#2b2118;color:#fff8ee}
+.wt-cdg b{display:block;font:700 30px Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}.wt-cdg span{font-size:11px;font-weight:700;color:#cbbca6}
+.wt-plan{padding:18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.wt-plan h2{font-size:20px;margin:0 0 10px}
+.wt-plan ol{list-style:none;margin:0;padding:0;display:grid;gap:10px;position:relative}
+.wt-plan li{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:14px}
+.wt-plan li b{color:var(--ochre);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;padding-top:1px}
+.wt-side .acts{margin-top:0}
+@media (max-width:820px){
+  main.wrap{max-width:460px}
+  .wt-wrap{grid-template-columns:1fr;gap:16px}
+  .wt-ph{height:170px}.wt-in h1{font-size:26px}
+  .wt-cdg b{font-size:24px}.wt-cdg div{padding:9px 2px}
+}
 </style>
 </head>
 <body>
