@@ -123,15 +123,35 @@ async function pickSeats() {
 
   const ico = d => `<svg class="fi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = { time: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), pin: ico('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'), tag: ico('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>'), seat: ico('<path d="M7 4h7a2 2 0 0 1 2 2v7H7z"/><path d="M5 13h14v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/>') };
+  const parkShort = () => String(park.name || '').replace(/ National Park$/, '');
   function head() {
-    const need = minSeats - trip.paid, pend = taken.size - trip.paid;
-    return `<div class="thead fade"><div class="ebrow"><div class="eb">${esc(park.name)} · Shared jeep ${trip.jeepNo || 1}</div>${step === 0 ? `<a class="chg" href="/shared?loc=${encodeURIComponent(trip.loc)}&ses=${encodeURIComponent(trip.ses)}&date=${trip.date}">Change date</a>` : ''}</div><h1>${esc(s.name)}</h1><div class="dline">${ico('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')}${nice(trip.date)}</div>
-    <div class="facts2"><div class="f wide">${IC.time}<span>Safari time<b>${timeShort(s.time)}</b></span></div><div class="f">${IC.pin}<span>Pickup<b>${s.pickup}</b></span></div><div class="f">${IC.tag}<span>Per seat<b>${fmt(trip.price)}</b></span></div>
-    <div class="f wide seatsleft">${IC.seat}<span>Seats left<b>${maxSeats - taken.size} of ${maxSeats}</b></span><i class="dots" aria-hidden="true">${Array.from({ length: maxSeats }, (_, i) => `<u class="${i < trip.paid ? 'p' : i < taken.size ? 'h' : ''}"></u>`).join('')}</i></div></div>
-    <div class="runs"><div class="meter" aria-hidden="true"><span style="width:${trip.paid / maxSeats * 100}%;background:var(--olive)"></span><span style="width:${pend / maxSeats * 100}%;background:#d9a441"></span></div>
-    <span class="tag ${need <= 0 ? 'ok' : 'warn'}">${need <= 0 ? 'Safari is on' : `Runs at ${minSeats} paid seats · ${need} to go`}</span></div></div>
+    const ss = seatsSorted();
+    return `<div class="slim fade"><div><b>${esc(parkShort())} · ${esc(s.short || s.name)}</b><span>${shortDate(trip.date)} · pickup ${esc(s.pickup)}</span></div>${ss.length ? `<span class="slim-seat">Seat${ss.length > 1 ? 's' : ''} ${ss.join(', ')}</span>` : ''}</div>
     <div class="road" aria-label="Step ${step + 1} of 4"><div class="road-line"><i style="width:${(step + .5) / 4 * 100}%"></i><span class="road-jeep" style="left:${(step + .5) / 4 * 100}%">${JEEP('#fff6e6', 30, 19)}</span></div>
     <div class="road-steps">${['Seats', 'Details', 'Payment', 'E-ticket'].map((l, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}">${i < step ? '✓ ' : ''}${l}</span>`).join('')}</div></div>`;
+  }
+  /* Step 1: the trip as a boarding pass, with the jeep (front at the top) and its seats below the tear line. */
+  function pass() {
+    const need = minSeats - trip.paid, free = maxSeats - taken.size, ss = seatsSorted(), t0 = String(s.time || '').split(' - ')[0];
+    return `<section class="pass fade" aria-label="Your safari">
+      <div class="pass-top">
+        <div class="pass-r1"><span class="pass-k">Shared jeep ${trip.jeepNo || 1}</span><a class="chg" href="/shared?loc=${encodeURIComponent(trip.loc)}&ses=${encodeURIComponent(trip.ses)}&date=${trip.date}">Change date</a></div>
+        <div class="pass-g">
+          <div class="pg-park"><span class="pass-k">Park</span><b class="pass-park">${esc(parkShort())}</b></div>
+          <div><span class="pass-k">Date</span><b>${shortDate(trip.date)}</b></div>
+          <div><span class="pass-k">${esc(s.short || 'Safari')}</span><b>${esc(t0)}</b></div>
+          <div><span class="pass-k">Pickup</span><b>${esc(s.pickup)}</b></div>
+        </div>
+        <div class="pass-st ${need <= 0 ? 'on' : ''}">${need <= 0 ? 'Safari is on ✓' : `Runs at ${minSeats} paid seats · ${need} to go`}<span>${free} of ${maxSeats} seats left</span></div>
+      </div>
+      <div class="tear" aria-hidden="true"></div>
+      <div class="pass-b">
+        <div class="pass-seats"><div class="pass-k" style="text-align:center;margin-bottom:10px">Tap a seat · held ${trip.holdMin} min</div>${seatMap()}</div>
+        <div class="pass-side"><span class="pass-k">Your seat${ss.length === 1 ? '' : 's'}</span><b class="pass-sel">${ss.length ? ss.join(', ') : '–'}</b>
+          <span class="pass-k" style="margin-top:12px">${ss.length || 0} × ${fmt(trip.price)}</span><b class="pass-tot">${fmt(total())}</b>${timerHTML()}</div>
+      </div>
+    </section>
+    <details class="howto"><summary>How shared jeeps work · full refund if it doesn't run</summary><ol class="small how">${online ? '<li>Pick seats and pay now' + (trip.allowLater ? ', or reserve for free' : '') + '.</li>' : '<li>Pick seats and reserve them for free.</li>'}<li>When ${minSeats} seats are reserved, anyone who hasn't paid gets a payment link (${trip.payWindowH} hours to pay).</li><li>Once ${minSeats} seats are paid, the safari is on and your QR e-ticket is emailed.</li><li>Not enough people? Full refund.</li></ol></details>`;
   }
   function summary() {
     const ss = seatsSorted();
@@ -169,28 +189,25 @@ async function pickSeats() {
   }
 
   function seatMap() {
-    const rows = Math.ceil(maxSeats / 2), label = ['Front row', 'Middle row', 'Back row'];
-    let h = `<div class="vehicle" role="group" aria-label="Seat map"><div class="cab"><span class="drv"><i>🧭</i>Tracker</span><span class="drv">Driver<i>🛞</i></span></div>`;
-    for (let r = 0; r < rows; r++) {
-      h += `<div class="row"><div class="rl">${rows <= 3 ? label[r] : 'Row ' + (r + 1)}</div>`;
-      for (let c = 1; c <= 2; c++) {
-        const n = r * 2 + c; if (n > maxSeats) { h += '<span></span>'; continue }
-        const st = mine.has(n) ? 'mine' : taken.has(n) ? 'taken' : locked.has(n) ? 'lock' : 'free';
-        const txt = { mine: 'Selected', taken: 'Booked', lock: 'On hold', free: 'Available' }[st];
-        h += `<button type="button" class="seat ${st}" data-n="${n}" ${['taken', 'lock'].includes(st) ? 'disabled' : ''} aria-pressed="${st === 'mine'}" aria-label="Seat ${n}, ${txt}"><b>${n}</b><small>${txt}</small></button>`;
-      }
-      h += '</div>';
+    let h = '';
+    for (let n = 1; n <= maxSeats; n++) {
+      const st = mine.has(n) ? 'mine' : taken.has(n) ? 'taken' : locked.has(n) ? 'lock' : 'free';
+      const txt = { mine: 'Your seat', taken: 'Booked', lock: 'On hold', free: 'Free' }[st];
+      h += `<button type="button" class="seat ${st}" data-n="${n}" ${['taken', 'lock'].includes(st) ? 'disabled' : ''} aria-pressed="${st === 'mine'}" aria-label="Seat ${n}, ${txt}"><b>${n}</b><small>${txt}</small></button>`;
     }
-    return h + `</div><div class="legend"><span><i></i>Available</span><span><i class="m"></i>Your seat</span><span><i class="l"></i>Someone is choosing</span><span><i class="t"></i>Booked</span></div>`;
+    return `<div class="jeep2" role="group" aria-label="Seat map. The front of the jeep is at the top.">
+      <div class="j-front" aria-hidden="true"><span class="j-arrow">▲ FRONT</span><div class="j-hood"><i></i><i></i><i></i></div><div class="j-wind"></div>
+        <div class="j-cab"><span class="j-trk">Tracker</span><span class="j-drv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M9.6 11.2 3.4 9.6M14.4 11.2l6.2-1.6"/></svg>Driver</span></div></div>
+      <div class="j-seats">${h}</div><div class="j-tail" aria-hidden="true">BACK</div></div>
+      <div class="legend"><span><i></i>Free</span><span><i class="m"></i>Yours</span><span><i class="t"></i>Booked</span></div>`;
   }
 
   function render(msg) {
     $('#ba').textContent = fmt(total()); $('#bl').textContent = mine.size ? `${mine.size} seat${mine.size > 1 ? 's' : ''}` : 'Pick seats'; $('#bk').style.visibility = step ? 'visible' : 'hidden';
-    let h = head();
+    let h = step === 0 ? '' : head();
     if (msg) h += `<div class="note bad" style="margin-bottom:12px">${esc(msg)}</div>`;
     if (step === 0) {
-      h += `<div class="cols"><div class="card"><h2 style="font-size:20px">Choose your seats</h2><p class="small muted" style="margin:4px 0 6px">Tap a seat to hold it for ${trip.holdMin} min.</p>${seatMap()}</div>
-      <div>${summary()}<details class="card more" style="margin-top:14px"><summary>How shared jeeps work</summary><ol class="small how">${online ? '<li>Pick seats and pay now' + (trip.allowLater ? ', or reserve for free' : '') + '.</li>' : '<li>Pick seats and reserve them for free.</li>'}<li>When ${minSeats} seats are reserved, anyone who hasn't paid gets a payment link (${trip.payWindowH} hours to pay).</li><li>Once ${minSeats} seats are paid, the safari is on and your QR e-ticket is emailed.</li><li>Not enough people? Full refund.</li></ol><p class="tiny muted" style="margin:8px 0 0">A seat you pick is locked to you for ${trip.holdMin} minutes while you book. One seat per person.</p></details></div></div>`;
+      h += pass();
       $('#nx').textContent = mine.size ? 'Continue' : 'Pick a seat'; $('#nx').disabled = !mine.size;
     }
     if (step === 1) {
