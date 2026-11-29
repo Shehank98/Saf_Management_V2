@@ -7,6 +7,8 @@ const U = require('../lib/util');
 const KINDS = { logo: { key: 'logoId', max: 2 * 1024 * 1024, svg: true }, favicon: { key: 'faviconId', max: 1024 * 1024, svg: false }, hero: { key: 'heroImageId', max: 6 * 1024 * 1024, svg: false } };
 /** Banner photo used until the office uploads its own (a leopard in Yala). */
 const DEFAULT_HERO = '/assets/gallery/02.jpg';
+/** Built-in logo (the round badge) until the office uploads its own. */
+const DEFAULT_LOGO = '/icons/logo.png';
 /** Banner mode: the office's saved choice, or the photo (older saves without a choice, `v` < 2, were only the old animated default). */
 const modeOf = b => (b.v >= 2 && b.heroMode === 'animation' ? 'animation' : 'image');
 const MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -14,7 +16,7 @@ const MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 /** What guest pages need to know: picture links (with a version so a new upload shows at once) and the banner mode. */
 function forClient(conf) {
   const b = conf.branding || {}, url = (path, id) => (id ? `${path}?v=${id}` : null);
-  return { logo: url('/brand/logo', b.logoId), favicon: url('/brand/favicon.png', b.faviconId || b.logoId), heroMode: modeOf(b), heroImage: url('/brand/hero', b.heroImageId) || DEFAULT_HERO, heroOverlay: b.heroOverlay != null ? +b.heroOverlay : 0.4 };
+  return { logo: url('/brand/logo', b.logoId) || DEFAULT_LOGO, favicon: url('/brand/favicon.png', b.faviconId || b.logoId) || '/icons/favicon-64.png', heroMode: modeOf(b), heroImage: url('/brand/hero', b.heroImageId) || DEFAULT_HERO, heroOverlay: b.heroOverlay != null ? +b.heroOverlay : 0.4 };
 }
 
 async function adminView() {

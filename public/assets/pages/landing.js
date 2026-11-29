@@ -187,4 +187,4 @@ motes(hero, 16);
 parks(); pick(loc);
 requestAnimationFrame(() => $$('.hero .rv').forEach(el => el.classList.add('in')));
 // uploaded logo in the top bar and the footer
-if (hasLogo()) $$('.brand .mk').forEach(m => { m.innerHTML = `<img src="${CFG.branding.logo}" alt="" style="height:30px;width:auto;max-width:110px;object-fit:contain;border-radius:6px">`; m.style.background = 'none'; m.style.width = 'auto' });
+if (hasLogo()) $$('.brand .mk').forEach(m => { m.innerHTML = `<img src="${CFG.branding.logo}" alt="" style="height:46px;width:auto;max-width:130px;object-fit:contain;border-radius:6px">`; m.style.background = 'none'; m.style.width = 'auto' });
