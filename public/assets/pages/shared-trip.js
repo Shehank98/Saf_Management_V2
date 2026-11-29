@@ -298,11 +298,14 @@ async function pickSeats() {
       if (i < cur) c += `<div class="ch-r"><div class="ch-b me">${esc(x.ans())}</div><button type="button" class="ch-edit" data-edit="${i}">Edit</button></div>`;
     });
     if (cur >= q.length) c += `<div class="ch-l">${BOT}<div class="ch-b us"><b>All set${first() ? ', ' + esc(first()) : ''}!</b> Check your ticket, then continue to payment.</div></div>`;
-    return `<div class="chatwrap"><section class="chat card" aria-label="Your details">${c}${cur < q.length ? `<div class="ch-input">${inputFor(q[cur])}</div>` : ''}</section>${ticket()}</div>`;
+    return `<div class="chatwrap"><section class="chat card" aria-label="Your details"><div class="ch-msgs" id="chMsgs" role="log" aria-live="polite">${c}</div>${cur < q.length ? `<div class="ch-input">${inputFor(q[cur])}</div>` : ''}</section>${ticket()}</div>`;
   }
   const refreshTicket = () => { const t = $('#tk'); if (t) t.outerHTML = ticket(); $('#ba').textContent = fmt(total()) };
-  const advance = () => { f.q = null; render(); const i = $('.ch-input input, .ch-input select'); if (i && !matchMedia('(max-width:700px)').matches) i.focus(); const last = $('.ch-input') || $$('.ch-l').pop(); if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) };
+  const chatBox = () => matchMedia('(min-width:821px)').matches;
+  const toBottom = () => { const m = $('#chMsgs'); if (m) m.scrollTop = m.scrollHeight };
+  const advance = () => { f.q = null; render(); const i = $('.ch-input input, .ch-input select'); if (i && !matchMedia('(max-width:700px)').matches) i.focus({ preventScroll: true }); if (chatBox()) { toBottom(); return } const last = $('.ch-input') || $$('.ch-l').pop(); if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) };
   function wireChat() {
+    toBottom();
     const q = QS(), done = firstOpen() >= q.length && f.q == null;
     $('#nx').textContent = 'Continue'; $('#nx').disabled = !done;
     $$('.ch-edit').forEach(b => b.onclick = () => { f.q = +b.dataset.edit; if (QS()[f.q].k === 'pickup') f.hotelOpen = f.pmode === 'hotel'; if (QS()[f.q].k === 'extras') f.extrasDone = false; render() });
@@ -320,7 +323,7 @@ async function pickSeats() {
     }
     $$('[data-pm]').forEach(o => o.onclick = () => {
       readForm(); f.pmode = o.dataset.pm;
-      if (f.pmode === 'office') { f.pmodeSet = true; f.hotelOpen = false; advance() } else { f.pmodeSet = false; f.hotelOpen = true; render(); const hb = $('.ch-hotel'); if (hb) hb.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
+      if (f.pmode === 'office') { f.pmodeSet = true; f.hotelOpen = false; advance() } else { f.pmodeSet = false; f.hotelOpen = true; render(); const hb = $('.ch-hotel'); if (hb && !chatBox()) hb.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
     });
     if ($('#pmap')) {
       const hk = () => { readForm(); const ok = $('#hotelOk'); if (ok) ok.disabled = !pickupOk(); refreshTicket() };
