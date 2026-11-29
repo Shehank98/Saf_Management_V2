@@ -77,51 +77,67 @@ function parks() {
   if (!reduceMotion()) setInterval(() => { n = n >= 6 ? 1 : n + 1; paint() }, 1600);
 })();
 
-/* ---------- banner: next departures (real jeeps filling up, then the next free sessions) ---------- */
+/* ---------- banner: next departures deck (real jeeps filling up, then the next free sessions) ---------- */
 (async function departures() {
-  const qa = (sel, root) => [...root.querySelectorAll(sel)];
   let list; try { list = (await GET('/api/next-departures')).items || [] } catch (e) { return }
   if (!list.length) return;
-  const box = $('#dep'), stage = $('#depStage'), dots = $('#depDots'), prog = $('#depProg'), still = reduceMotion();
-  const JP = '<svg viewBox="0 0 40 24" width="30" height="18" aria-hidden="true"><path d="M2 14 L6 9 L11 8 L13 3 L33 3 L35 8 L39 9 L39 18 L1 18 Z" fill="currentColor"/><circle cx="10" cy="19" r="4" fill="#241a10"/><circle cx="31" cy="19" r="4" fill="#241a10"/></svg>';
+  const qa = (sel, root) => [...root.querySelectorAll(sel)];
+  const box = $('#dep'), stage = $('#depStage'), dots = $('#depDots'), still = reduceMotion();
   const ME = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg>';
+  const AV = ['#c0682a', '#5b6b3a', '#8a4a1c', '#3f5a2e', '#a0522d'];
+  const C = 2 * Math.PI * 42;
   const day = s => { const t = D(0), n = D(1); return s === t ? 'Today' : s === n ? 'Tomorrow' : new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
-  const left = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? `${d}d ${h}h` : `${h}h ${String(m % 60).padStart(2, '0')}m` };
+  const left = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? `${d}d ${h}h ${String(m % 60).padStart(2, '0')}m` : `${h}h ${String(m % 60).padStart(2, '0')}m` };
+  const LOCI = Object.fromEntries(LOCS.map((l, i) => [l.id, i]));
   stage.innerHTML = list.map((t, i) => {
-    const free = t.seats - t.held, goal = Math.min(t.minSeats, t.seats), pct = s => Math.min(100, s / t.seats * 100);
-    const seats = Array.from({ length: t.seats }, (_, k) => k < t.held ? `<i class="t" style="--n:${k}" title="Booked">${ME}</i>` : `<i class="f" style="--n:${k}" title="Free seat"></i>`).join('');
-    const note = !t.held ? `<b>Be the first</b><br>${t.seats} seats free` : free === 1 ? `<b class="hot">Last seat!</b><br>${t.held} people going` : `<b class="${free <= 2 ? 'hot' : ''}">${free} seats left</b><br>${t.held} ${t.held === 1 ? 'person' : 'people'} going`;
-    return `<div class="dep-s" data-i="${i}" role="group" aria-label="${esc(t.park)}, ${esc(t.session)}, ${day(t.date)}">
-      <div class="dep-top"><div><span class="dep-park">${esc(t.park)}</span><span class="dep-when">${esc(t.session)} · ${day(t.date)} · pickup ${esc(t.pickup)}</span></div><div class="dep-cd"><small>Leaves in</small><b data-start="${t.start}">${left(t.start - Date.now())}</b></div></div>
-      <div class="dep-car"><div class="dep-seats">${seats}</div></div>
-      <div class="dep-road"><span class="goal${t.held >= goal ? ' done' : ''}" style="left:${pct(goal)}%">${t.held >= goal ? 'Safari is on ✓' : `Runs at ${goal}`}</span><span class="jp" data-to="${Math.max(4, pct(t.held))}">${JP}</span></div>
-      <div class="dep-foot"><span class="dep-left">${note}</span><a class="btn primary" href="${esc(t.url)}">${t.id ? 'Join' : 'Book'} · ${fmt(t.price)}</a></div></div>`;
-  }).join('');
-  dots.innerHTML = list.map((t, i) => `<button type="button" role="tab" aria-label="${esc(t.park)} ${esc(t.session)}"></button>`).join('');
+    const free = t.seats - t.held, on = t.held >= Math.min(t.minSeats, t.seats);
+    const st = !t.held ? ['st-new', 'New jeep'] : free === 1 ? ['st-last', 'Last seat!'] : on ? ['st-on', 'Safari is on ✓'] : ['st-fill', `${t.held} of ${Math.min(t.minSeats, t.seats)} to run`];
+    const shown = Math.min(t.held, 4), av = Array.from({ length: shown }, (_, k) => `<i style="--n:${k};background:${AV[k % AV.length]}">${ME}</i>`).join('') + (t.held > 4 ? `<i style="--n:4;background:#6b5a45">+${t.held - 4}</i>` : '') + (t.held ? '' : `<i class="empty" style="--n:0">${ME}</i>`);
+    const who = t.held ? `${t.held} ${t.held === 1 ? 'traveller' : 'travellers'} going` : 'Be the first to join';
+    return `<div class="dep-s" data-i="${i}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${list.length}: ${esc(t.park)}, ${esc(t.session)}, ${day(t.date)}">
+      <div class="dep-ph"><img src="${parkPhoto({ id: t.loc }, LOCI[t.loc] || 0)}" alt="" loading="${i ? 'lazy' : 'eager'}" decoding="async"><span class="dep-chip n"><i></i>${i + 1} of ${list.length}${list.length > 1 ? ' · swipe' : ''}</span><span class="dep-chip st ${st[0]}">${st[1]}</span></div>
+      <div class="dep-in">
+        <div class="dep-row"><svg class="dep-ring" viewBox="0 0 100 100" role="img" aria-label="${free} of ${t.seats} seats free"><circle cx="50" cy="50" r="42" fill="none" stroke="#efe3c9" stroke-width="10"/><circle class="arc" cx="50" cy="50" r="42" fill="none" stroke="#c0682a" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-to="${(C * (1 - t.held / t.seats)).toFixed(1)}" transform="rotate(-90 50 50)"/><text class="num" x="50" y="${t.held ? 50 : 56}" text-anchor="middle">${free}</text>${t.held ? `<text class="lbl" x="50" y="67" text-anchor="middle">${free === 1 ? 'seat left' : 'seats left'}</text>` : ''}</svg>
+          <div><div class="dep-park">${esc(t.park)}</div><span class="dep-when">${esc(t.session)} · ${day(t.date)}<br>Pickup ${esc(t.pickup)}</span></div></div>
+        <div class="dep-ppl"><span class="dep-av">${av}</span><span>${who}</span></div>
+        <div class="dep-cd"><span>Leaves in</span><b data-start="${t.start}">${left(t.start - Date.now())}</b></div>
+        <a class="btn primary block" href="${esc(t.url)}">${t.id ? 'Join this jeep' : 'Book a seat'} · ${fmt(t.price)}</a>
+      </div></div>`;
+  }).join('') + '<div class="dep-prog" aria-hidden="true"><span id="depProg"></span></div>';
+  const prog = $('#depProg');
+  dots.innerHTML = list.length > 1 ? list.map((t, i) => `<button type="button" role="tab" aria-label="${i + 1}: ${esc(t.park)} ${esc(t.session)}"></button>`).join('') : '';
   box.hidden = false; observe();
-  const slides = qa('.dep-s', stage), dotb = qa('button', dots), T = 6000;
-  let cur = -1, timer = 0;
-  const show = i => {
+  const slides = qa('.dep-s', stage), dotb = qa('button', dots), T = 6500;
+  let cur = -1, timer = 0, touched = false;
+  const show = (i, dir = 1) => {
     i = (i + slides.length) % slides.length; if (i === cur) return;
-    slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.classList.toggle('out', k === cur); s.setAttribute('aria-hidden', k === i ? 'false' : 'true') });
+    slides.forEach((s, k) => { s.classList.remove('out', 'r'); s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k === i ? 'false' : 'true'); qa('a', s).forEach(a => a.tabIndex = k === i ? 0 : -1) });
+    if (cur >= 0) slides[cur].classList.add('out', ...(dir < 0 ? ['r'] : []));
     dotb.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i) });
-    const s = slides[i];
-    // replay the seat and jeep animation each time the card comes in
-    qa('.dep-seats i', s).forEach(x => { x.style.animation = 'none'; void x.offsetWidth; x.style.animation = '' });
-    const jp = s.querySelector('.jp'); jp.style.transition = 'none'; jp.style.left = '0%'; void jp.offsetWidth; jp.style.transition = ''; requestAnimationFrame(() => jp.style.left = jp.dataset.to + '%');
+    const s = slides[i], arc = s.querySelector('.arc');
+    // replay the ring and the travellers each time the card comes to the top
+    arc.style.transition = 'none'; arc.style.strokeDashoffset = C; void arc.getBoundingClientRect(); arc.style.transition = '';
+    requestAnimationFrame(() => arc.style.strokeDashoffset = arc.dataset.to);
+    qa('.dep-av i', s).forEach(x => { x.style.animation = 'none'; void x.offsetWidth; x.style.animation = '' });
     cur = i; restart();
   };
   const restart = () => { clearTimeout(timer); prog.classList.remove('run'); if (still || slides.length < 2) return; void prog.offsetWidth; prog.style.setProperty('--t', T + 'ms'); prog.classList.add('run'); timer = setTimeout(() => show(cur + 1), T) };
   const pause = () => { clearTimeout(timer); prog.classList.remove('run') };
-  dotb.forEach((b, k) => b.onclick = () => show(k));
+  dotb.forEach((b, k) => b.onclick = () => show(k, k < cur ? -1 : 1));
   box.addEventListener('mouseenter', pause); box.addEventListener('mouseleave', restart);
   box.addEventListener('focusin', pause); box.addEventListener('focusout', restart);
-  let sx = null;
-  stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; pause() }, { passive: true });
-  stage.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1)); else restart() });
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') show(cur + 1); if (e.key === 'ArrowLeft') show(cur - 1, -1) });
+  // swipe (touch) or drag (mouse): the card follows the finger, then flies off
+  let sx = null, dx = 0;
+  stage.addEventListener('pointerdown', e => { if (slides.length < 2 || e.target.closest('a')) return; sx = e.clientX; dx = 0; touched = true; pause(); stage.setPointerCapture(e.pointerId) });
+  stage.addEventListener('pointermove', e => { if (sx == null) return; dx = e.clientX - sx; const s = slides[cur]; s.style.transition = 'none'; s.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)` });
+  const end = () => { if (sx == null) return; sx = null; const s = slides[cur]; s.style.transition = ''; s.style.transform = ''; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); else restart() };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : restart());
   setInterval(() => qa('.dep-cd b', stage).forEach(b => b.textContent = left(+b.dataset.start - Date.now())), 30000);
   show(0);
+  // a small nudge so people see the card can be swiped (until they try it)
+  if (!still && slides.length > 1) setTimeout(function hint() { if (touched) return; stage.classList.remove('hint'); void stage.offsetWidth; stage.classList.add('hint'); setTimeout(hint, 9000) }, 2200);
 })();
 
 function pick(id) { loc = id; $('#qLoc').value = id; fillSessions(); observe() }

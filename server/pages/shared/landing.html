@@ -125,54 +125,62 @@ body{background:var(--paper);overflow-x:clip}
 a.hp-tr:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
 @media (max-width:1000px){.hp{grid-template-columns:200px minmax(0,1fr)}.hp-tbl{grid-column:1/-1}.hp-img{height:220px}}
 @media (max-width:640px){.hp-sh{flex-direction:column;align-items:flex-start;gap:8px}.hp{grid-template-columns:1fr;gap:14px;padding:14px;border-radius:22px}.hp-img{height:150px}.hp-body h3{font-size:24px}.hp-ticks{font-size:14px}.hp-tr{font-size:14px;padding:9px 6px}}
-/* ---------- banner: text + live departures, booking bar along the bottom ---------- */
-.heroin{grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"text dep" "bar bar";row-gap:40px;align-items:end;padding-bottom:48px}
+/* ---------- banner: text + live departures deck, booking bar along the bottom ---------- */
+.heroin{grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"text dep" "bar bar";row-gap:40px;align-items:end;padding-bottom:48px}
 .herotext{grid-area:text;align-self:center}.dep{grid-area:dep}.finder{grid-area:bar}
 .finder{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr)) 230px;align-items:stretch;padding:12px;border-radius:22px;gap:10px}
 .finder .fhead,.finder .fnote{display:none}
 .finder .btn.big{height:100%;min-height:60px}
 .finder .f{min-width:0}.finder select{text-overflow:ellipsis}
-.dep-road .goal.done{color:#fff;background:#3a6f34;padding:2px 7px;border-radius:99px;top:-2px}.dep-road .goal.done::after{display:none}
-.dep{position:relative;background:rgba(255,251,243,.95);color:#241a10;border-radius:24px;padding:16px 16px 0;box-shadow:0 30px 70px rgba(10,5,0,.45),inset 0 0 0 1px rgba(255,255,255,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden}
-.dep-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.dep-h b{font:700 18px Fraunces,Georgia,serif}
-.dep-live{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#3a6f34;background:#e5efd9;padding:5px 9px;border-radius:99px;order:2;margin-left:auto}
-.dep-live i{width:7px;height:7px;border-radius:50%;background:#3fa14a;animation:depPulse 1.6s ease-out infinite}
-@keyframes depPulse{0%{box-shadow:0 0 0 0 rgba(63,161,74,.6)}100%{box-shadow:0 0 0 9px rgba(63,161,74,0)}}
-.dep-dots{display:none}
-.dep-stage{display:grid}
-.dep-s{grid-area:1/1;min-width:0;display:flex;flex-direction:column;gap:12px;opacity:0;transform:translateX(30px);transition:opacity .5s,transform .5s cubic-bezier(.2,.7,.2,1);pointer-events:none}
-.dep-s.on{opacity:1;transform:none;pointer-events:auto}.dep-s.out{opacity:0;transform:translateX(-30px)}
-.dep-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.dep-park{font:700 24px/1.1 Fraunces,Georgia,serif}.dep-when{display:block;font-size:13.5px;color:#6b5a45;margin-top:3px}
-.dep-cd{text-align:right;flex:none}.dep-cd small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#8a7458}.dep-cd b{font:800 17px Inter,sans-serif;font-variant-numeric:tabular-nums;color:#b45f24}
-/* the jeep seen from above: front on the right, 6 seats */
-.dep-car{position:relative;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 14px;border-radius:18px 34px 34px 18px;background:linear-gradient(180deg,#5a6b3a,#46552c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
-.dep-car::after{content:"";position:absolute;right:10px;top:16%;bottom:16%;width:8px;border-radius:6px;background:rgba(200,230,255,.55)}
-.dep-seats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;flex:1;margin-right:22px}
-.dep-seats i{height:30px;border-radius:9px;border:2px dashed rgba(255,248,230,.55);display:grid;place-items:center;transition:background .3s,border-color .3s}
-.dep-seats i.t{border:2px solid #f2b37c;background:#c0682a;animation:seatIn .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--n) * .14s)}
-.dep-seats svg{width:18px;height:18px;color:#fff2df}
-.dep-seats i.f{animation:seatFree 2.4s ease-in-out infinite;animation-delay:calc(var(--n) * .2s)}
-@keyframes seatIn{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
-@keyframes seatFree{0%,100%{border-color:rgba(255,248,230,.4)}50%{border-color:rgba(255,248,230,.95);background:rgba(255,248,230,.12)}}
-/* road: the little jeep drives towards "safari runs" as seats are booked */
-.dep-road{position:relative;height:36px;margin:0 4px}
-.dep-road::before{content:"";position:absolute;left:0;right:0;top:26px;border-top:3px dotted #d4bf98}
-.dep-road .goal{position:absolute;top:0;font-size:10.5px;font-weight:800;color:#3a6f34;transform:translateX(-50%);white-space:nowrap}
-.dep-road .goal::after{content:"";position:absolute;left:50%;top:21px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#3a6f34;box-shadow:0 0 0 3px #e5efd9}
-.dep-road .jp{position:absolute;top:14px;left:0;color:#c0682a;transform:translateX(-50%);transition:left 1.4s cubic-bezier(.3,.8,.3,1) .4s}
-.dep-road .jp svg{display:block;animation:jbounce .35s ease-in-out infinite alternate}
-.dep-foot{display:flex;align-items:center;gap:10px;margin-top:auto}
-.dep-left{font-size:14px;font-weight:600;color:#6b5a45;line-height:1.2}.dep-left b{font-size:16px;color:#241a10}
-.dep-left .hot{color:#c0682a}
-.dep-foot .btn{margin-left:auto;min-height:44px;padding:10px 18px}
-.dep-prog{height:3px;margin:14px -16px 0;background:rgba(36,26,16,.08)}.dep-prog span{display:block;height:100%;width:0;background:#c0682a}
+/* the deck: one trip card on top, two cards peeking out behind it */
+.dep{position:relative;color:#241a10;min-width:0}
+.dep-deck{position:relative}
+.dep-back{position:absolute;inset:0;border-radius:26px;box-shadow:0 20px 40px rgba(10,5,0,.35);animation:depPeek 4s ease-in-out infinite}
+.dep-back.b1{background:#e9dcc2;--r:5deg;transform:rotate(5deg)}
+.dep-back.b2{background:#f4ead6;--r:-3deg;transform:rotate(-3deg);animation-delay:-1.3s}
+@keyframes depPeek{0%,100%{transform:translateY(0) rotate(var(--r))}50%{transform:translateY(-5px) rotate(var(--r))}}
+.dep-stage{position:relative;display:grid;border-radius:26px;background:#fffdf7;box-shadow:0 30px 70px rgba(10,5,0,.5);overflow:hidden;touch-action:pan-y;cursor:grab}
+.dep-stage.hint{animation:depNudge .9s ease-in-out}
+@keyframes depNudge{0%,100%{transform:none}35%{transform:translateX(-12px) rotate(-1.2deg)}70%{transform:translateX(5px)}}
+.dep-s{grid-area:1/1;min-width:0;display:flex;flex-direction:column;opacity:0;transform:scale(.94) translateY(12px);transition:opacity .45s,transform .55s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.dep-s.on{opacity:1;transform:none;pointer-events:auto}
+.dep-s.out{opacity:0;transform:translateX(-115%) rotate(-9deg);transition:opacity .5s,transform .5s cubic-bezier(.5,0,.8,.4)}
+.dep-s.out.r{transform:translateX(115%) rotate(9deg)}
+.dep-ph{position:relative;height:140px;overflow:hidden}
+.dep-ph img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.08);transition:transform 6s linear}
+.dep-s.on .dep-ph img{transform:scale(1)}
+.dep-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,9,5,.35),rgba(14,9,5,0) 55%)}
+.dep-chip{position:absolute;z-index:1;top:12px;font-size:11.5px;font-weight:800;padding:6px 10px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dep-chip.n{left:12px;background:rgba(20,12,6,.62);color:#fff8ee;backdrop-filter:blur(4px)}
+.dep-chip.n i{width:7px;height:7px;border-radius:50%;background:#7ac96b;animation:depPulse 1.6s ease-out infinite}
+.dep-chip.st{right:12px;color:#fff}.st-on{background:#3a6f34}.st-last{background:#b8401f;animation:depBlink 1.3s ease-in-out infinite}.st-fill{background:#c0682a}.st-new{background:#5b6b3a}
+@keyframes depPulse{0%{box-shadow:0 0 0 0 rgba(122,201,107,.7)}100%{box-shadow:0 0 0 8px rgba(122,201,107,0)}}
+@keyframes depBlink{50%{opacity:.6}}
+.dep-in{padding:16px 18px 18px;display:flex;flex-direction:column;gap:13px}
+.dep-row{display:flex;align-items:center;gap:14px}
+.dep-ring{flex:none;width:88px;height:88px}
+.dep-ring .arc{transition:stroke-dashoffset 1.3s cubic-bezier(.3,.8,.3,1) .25s}
+.dep-ring .num{font:800 26px Inter,sans-serif;fill:#241a10}.dep-ring .lbl{font:600 11px Inter,sans-serif;fill:#6b5a45}
+.dep-park{font:700 25px/1.1 Fraunces,Georgia,serif}.dep-when{display:block;font-size:13.5px;color:#6b5a45;margin-top:3px;line-height:1.35}
+.dep-ppl{display:flex;align-items:center;gap:10px;font-size:13px;color:#6b5a45}
+.dep-av{display:flex;padding-left:8px}
+.dep-av i{width:28px;height:28px;margin-left:-8px;border-radius:50%;border:2px solid #fffdf7;display:grid;place-items:center;color:#fff;font:800 11px Inter,sans-serif;font-style:normal}
+.dep-av i svg{width:15px;height:15px}
+.dep-s.on .dep-av i{animation:depPop .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(.35s + var(--n) * .1s)}
+.dep-av i.empty{background:transparent!important;border:2px dashed #cdb894;color:#b9a37c}
+@keyframes depPop{from{transform:scale(0)}to{transform:none}}
+.dep-cd{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:12px;background:#f6eedc;font-size:13px;color:#6b5a45}.dep-cd b{font:800 14px Inter,sans-serif;font-variant-numeric:tabular-nums;color:#b45f24}
+.dep-in .btn{min-height:50px;font-size:15.5px}
+.dep-prog{position:absolute;left:0;right:0;bottom:0;height:3px;z-index:2;background:rgba(36,26,16,.06)}.dep-prog span{display:block;height:100%;width:0;background:#c0682a}
 .dep-prog span.run{animation:depRun var(--t,6s) linear forwards}
 @keyframes depRun{to{width:100%}}
-@media (max-width:1100px){.heroin{grid-template-columns:minmax(0,1fr) 360px}.finder{grid-template-columns:repeat(3,minmax(0,1fr)) 190px}}
+.dep-dots{display:flex;justify-content:center;gap:6px;margin-top:16px}
+.dep-dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:rgba(255,248,238,.55);cursor:pointer;transition:width .3s,background .3s}
+.dep-dots button.on{width:22px;background:#e8853f}
+@media (max-width:1100px){.heroin{grid-template-columns:minmax(0,1fr) 350px}.finder{grid-template-columns:repeat(3,minmax(0,1fr)) 190px}}
 @media (max-width:900px){
   .heroin{grid-template-columns:minmax(0,1fr);grid-template-areas:"text" "dep" "bar";row-gap:18px;align-items:stretch}
+  .dep{width:100%;max-width:440px;justify-self:center}
   .finder{grid-template-columns:repeat(2,minmax(0,1fr))}.finder .btn.big{grid-column:1/-1;min-height:52px}
 }
 @media (max-width:700px){
@@ -180,20 +188,20 @@ a.hp-tr:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
   .heroin{padding-top:82px;padding-bottom:20px;row-gap:14px;align-content:end;min-height:100svh}
   .eyebrow,.lead{display:none}
   .hero h1{font-size:clamp(32px,10vw,42px);margin:0}
-  .dep{padding:12px 12px 0;border-radius:20px}
-  .dep-h{margin-bottom:8px}.dep-h b{font-size:16px}
-  .dep-dots{display:flex;gap:5px;order:3}.dep-dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:rgba(36,26,16,.2);transition:width .3s,background .3s}.dep-dots button.on{width:20px;background:#c0682a}
-  .dep-live{order:2}
-  .dep-s{gap:9px}
-  .dep-park{font-size:20px}.dep-when{font-size:12.5px}
-  .dep-seats i{height:26px}
-  .dep-road .goal{font-size:10px}
-  .dep-prog{margin:10px -12px 0}
+  .dep{padding:0 10px;margin-top:12px}
+  .dep-stage,.dep-back{border-radius:22px}
+  .dep-ph{height:84px}
+  .dep-in{padding:12px 14px 14px;gap:10px}
+  .dep-ring{width:66px;height:66px}
+  .dep-park{font-size:21px}.dep-when{font-size:12.5px}
+  .dep-cd{display:none}
+  .dep-in .btn{min-height:46px}
+  .dep-dots{margin-top:10px}
   .finder{padding:10px;gap:8px;border-radius:18px}
   .finder .f{padding:6px 12px}
   .finder .btn.big{grid-column:auto;min-height:0;font-size:15px;padding:8px 10px}
 }
-@media (prefers-reduced-motion:reduce){.dep *{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.dep *,.dep-back{animation:none!important;transition:none!important}}
 /* scene animation */
 .sunrise{animation:sunrise 48s ease-in-out infinite;transform-box:fill-box}
 @keyframes sunrise{0%,100%{transform:translateY(80px)}50%{transform:translateY(-40px)}}
@@ -478,10 +486,10 @@ a.hp-tr:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
       <p class="lead rv d2"><span data-c="hero.lead">Join a small group in an open 4×4 safari jeep.</span> <span class="more" data-c="hero.lead2">Pick your park and session, choose your exact seat, and get your QR e-ticket by email. Free hotel pickup near the park.</span></p>
       <div class="chips rv d3"><span><i class="dot"></i><span data-c="hero.chip1">Live seat map</span></span><span><i class="dot"></i><span data-c="hero.chip2">Pay securely online</span></span><span><i class="dot"></i><span data-c="hero.chip3">Full refund if the jeep doesn't run</span></span></div>
     </div>
-    <aside class="dep rv d2" id="dep" aria-label="Next departures" aria-live="polite" hidden>
-      <div class="dep-h"><span class="dep-live"><i></i><span data-c="dep.live">Live seats</span></span><b data-c="dep.title">Next departures</b><span class="dep-dots" id="depDots" role="tablist" aria-label="Choose a departure"></span></div>
-      <div class="dep-stage" id="depStage"></div>
-      <div class="dep-prog" aria-hidden="true"><span id="depProg"></span></div>
+    <aside class="dep rv d2" id="dep" aria-label="Next departures" aria-roledescription="carousel" hidden>
+      <div class="dep-deck"><span class="dep-back b1" aria-hidden="true"></span><span class="dep-back b2" aria-hidden="true"></span>
+        <div class="dep-stage" id="depStage" aria-live="polite"></div></div>
+      <div class="dep-dots" id="depDots" role="tablist" aria-label="Choose a departure"></div>
     </aside>
     <form class="finder rv d3" id="quick" aria-label="Find a shared safari">
       <div class="fhead"><b data-c="finder.title">Find your safari</b><span class="from" id="fromPrice"></span></div>
