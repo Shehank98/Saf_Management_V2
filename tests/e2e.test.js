@@ -755,7 +755,7 @@ test('park pages: each park has its own date page with its own title and search 
   assert.match(y.html, /<title>[^<]*Yala National Park[^<]*<\/title>/);
   assert.match(y.html, /rel="canonical" href="[^"]*\/yala-shared-safari\/"/);
   assert.match(y.html, /application\/ld\+json/); assert.match(y.html, /FAQPage/);
-  assert.match(y.html, /<div id="locWrap" hidden>/, 'no park switch on a park page');
+  assert.match(y.html, /<div id="locWrap" class="bk-loc fade" hidden>/, 'no park switch on a park page');
   assert.match(y.html, /id="seoh"/, 'readable text for search engines');
   const generic = await page('');
   assert.equal(generic.status, 200); assert.doesNotMatch(generic.html, /id="seoh"/);

@@ -557,16 +557,16 @@ module.exports = [
   "label": "Page title",
   "long": false,
   "tokens": "",
-  "def": "Choose your date"
+  "def": "When do you want to go?"
  },
  {
   "key": "date.intro",
   "page": "date",
   "group": "Choose your date page",
-  "label": "Text under the title",
-  "long": true,
-  "tokens": "{minSeats}",
-  "def": "Join a shared jeep and split the cost. A shared jeep goes ahead once {minSeats} seats are paid; if it doesn't, you get a full refund."
+  "label": "Short line under the calendar",
+  "long": false,
+  "tokens": "",
+  "def": "Free hotel pickup · full refund if the jeep doesn't run"
  },
  {
   "key": "park.h2",

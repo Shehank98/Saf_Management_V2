@@ -23,26 +23,100 @@
 <!--SEO_HEAD-->
 </head>
 <body>
-<main class="wrap">
-  <div style="max-width:860px;margin:0 auto;padding:64px 0 60px">
-    <div class="head fade"><div class="dsteps"><b>1</b>Date<i></i><span class="d"><b style="background:var(--line);color:var(--muted)">2</b>Seats</span><i></i><span class="d"><b style="background:var(--line);color:var(--muted)">3</b>Pay</span></div><h1 id="h1" data-c="date.h1">Choose your date</h1><p class="parkline" id="parkline"<!--PARKLINE_ATTR-->><!--PARKLINE--></p><p data-c="date.intro">Join a shared jeep and split the cost. A shared jeep goes ahead once <span data-cfg="minSeats">4</span> seats are paid; if it doesn't, you get a full refund.</p></div>
-    <div class="pickrow fade" style="margin:14px 0 12px"><div id="locWrap"<!--LOCKED_ATTR-->><span class="small muted lbl">Park</span><div class="seg" id="locSeg"></div></div><div><span class="small muted lbl">Session</span><div class="seg" id="sesSeg"></div></div></div>
-    <div class="card fade">
-      <div class="calhead"><h3 id="mon"></h3><div class="nav"><button id="prev" aria-label="Previous month">‹</button><button id="nxt" aria-label="Next month">›</button></div></div>
-      <div class="cal" id="cal"></div>
-      <div class="legend2"><span><i class="on"></i>Safari is on</span><span><i></i>Seats free</span><span><i class="few"></i>Filling up</span><span><i class="full"></i>Full</span><span><i class="off"></i>Closed</span></div>
-    </div>
-    <div id="detail" style="margin-top:14px"></div>
-    <!--SEO_BODY-->
-    <p class="small muted" style="margin-top:18px" id="privLink" hidden>Want your own jeep instead? <a href="/book/session"><b>Book a private safari</b></a>.</p>
+<main class="wrap bk">
+  <header class="bk-head fade">
+    <a class="bk-back" id="back" href="/" aria-label="Back">‹</a>
+    <div class="bk-t"><h1 id="h1" data-c="date.h1">When do you want to go?</h1>
+      <p class="bk-sub"><span class="parkline" id="parkline"<!--PARKLINE_ATTR-->><!--PARKLINE--></span><span class="bk-from" id="fromP"></span></p></div>
+  </header>
+  <div id="locWrap" class="bk-loc fade"<!--LOCKED_ATTR-->><div class="seg" id="locSeg"></div></div>
+  <div class="bk-grid">
+    <section class="card bk-cal fade" aria-label="Calendar">
+      <div class="calhead"><h2 id="mon"></h2><div class="nav"><button type="button" id="prev" aria-label="Previous month">‹</button><button type="button" id="nxt" aria-label="Next month">›</button></div></div>
+      <div class="bcal" id="cal"></div>
+      <div class="bleg"><span><i class="k-on"></i>Safari is on</span><span><i class="k-few"></i>Filling up</span><span><i class="k-free"></i>Seats free</span></div>
+    </section>
+    <aside class="bk-panel" id="panel" aria-label="Sessions for the chosen day">
+      <div class="grab" id="pGrab"><span></span><button type="button" class="pclose" id="pClose" aria-label="Close">×</button></div>
+      <div id="panelIn"></div>
+    </aside>
   </div>
+  <p class="bk-note small muted fade" data-c="date.intro">Free hotel pickup · full refund if the jeep doesn't run</p>
+  <details class="bk-about"><summary>About this safari</summary><!--SEO_BODY--></details>
+  <p class="small muted" style="margin-top:14px;text-align:center" id="privLink" hidden>Want your own jeep instead? <a href="/book/session"><b>Book a private safari</b></a>.</p>
 </main>
+<div class="scrim" id="scrim" hidden></div>
+<style>
+.bk{max-width:980px;margin:0 auto;padding:22px 20px 60px}
+.bk-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.bk-back{flex:none;width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:22px;color:var(--ink);text-decoration:none;background:var(--card)}
+.bk-t h1{font-size:clamp(22px,3vw,30px);margin:0;line-height:1.15}
+.bk-sub{margin:3px 0 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:14px}
+.bk-sub .parkline{margin:0;font-size:14px}
+.bk-from{color:var(--muted)}.bk-from b{color:var(--ink)}
+.bk-loc{margin-bottom:14px}.bk-loc[hidden]{display:none}
+.bk-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.bk-cal{padding:18px}
+.bk-cal .calhead{margin-bottom:10px}.bk-cal .calhead h2{font:700 20px Fraunces,Georgia,serif;margin:0}
+.bk-cal .nav button{width:40px;height:40px}
+.bcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.bcal .dow{font-size:11.5px;font-weight:800;color:var(--muted);padding:2px 0 6px}
+.bd{height:52px;border-radius:12px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 16px Inter,sans-serif;color:var(--ink);cursor:pointer;transition:background .15s,transform .15s;-webkit-tap-highlight-color:transparent}
+.bd i{width:6px;height:6px;border-radius:50%;background:transparent}
+.bd.k-on i{background:var(--ok)}.bd.k-few i{background:#e8853f}.bd.k-free i{background:#cdb894}
+.bd:hover:not(:disabled){background:color-mix(in srgb,var(--ochre) 10%,transparent)}
+.bd:active:not(:disabled){transform:scale(.94)}
+.bd:disabled{color:color-mix(in srgb,var(--muted) 45%,transparent);cursor:default}
+.bd.k-full:disabled{text-decoration:line-through}
+.bd.today span{border-bottom:2px solid var(--ochre)}
+.bd.sel,.bd.sel:hover:not(:disabled){background:var(--ink);color:var(--paper)}.bd.sel i{box-shadow:0 0 0 1.5px var(--paper)}
+.bleg{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+.bleg span{display:inline-flex;align-items:center;gap:6px}.bleg i{width:8px;height:8px;border-radius:50%}
+.bleg .k-on{background:var(--ok)}.bleg .k-few{background:#e8853f}.bleg .k-free{background:#cdb894}
+/* day panel: beside the calendar on wide screens */
+.bk-panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;position:sticky;top:16px}
+.bk-panel .grab{display:none}
+.pt{font:700 22px Fraunces,Georgia,serif;display:block}
+.ph{margin-bottom:12px}.ph .small{display:block}
+.lbl{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.soon{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--paper);border-radius:99px;padding:9px 14px;font:600 14px Inter,sans-serif;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip:hover{border-color:var(--ochre)}.chip .g{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.srows{display:grid;gap:8px;margin-bottom:12px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:13px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;transition:border-color .15s,background .15s}
+.srow small{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:2px}
+.srow.k-on small{color:var(--ok)}.srow.k-few small{color:#b45f24}
+.srow .pr{white-space:nowrap;font-size:15px}
+.srow.on{border:2px solid var(--ochre);background:color-mix(in srgb,var(--ochre) 9%,var(--paper));padding:12.5px 13.5px}
+.srow:disabled{opacity:.5;cursor:default}
+.pn{margin:10px 0 0;text-align:center}
+.bk-note{text-align:center;margin:16px 0 0}
+.bk-about{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.bk-about>summary{cursor:pointer;text-align:center;font-weight:700;font-size:14px;color:var(--muted);list-style:none}
+.bk-about>summary::-webkit-details-marker{display:none}
+.bk-about>summary::after{content:"\00a0›";display:inline-block;transition:transform .2s}.bk-about[open]>summary::after{transform:rotate(90deg)}
+.bk-about .seo{margin-top:14px}
+.scrim{position:fixed;inset:0;z-index:80;background:rgba(20,12,6,.4);opacity:0;transition:opacity .25s}.scrim.on{opacity:1}
+/* phones: the day panel is a bottom sheet */
+@media (max-width:900px){
+  .bk{padding:14px 16px 40px}
+  .bk-grid{grid-template-columns:minmax(0,1fr)}
+  .bk-cal{padding:14px}
+  .bd{height:46px;font-size:15.5px}
+  .bk-panel{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:90;border-radius:24px 24px 0 0;border:0;padding:6px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -20px 50px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);max-height:85vh;overflow:auto}
+  .bk-panel.open{transform:none}
+  .bk-panel .grab{display:flex;justify-content:center;position:relative;padding:6px 0 12px;touch-action:none}
+  .bk-panel .grab span{width:42px;height:5px;border-radius:99px;background:var(--line)}
+  .pclose{position:absolute;right:-6px;top:0;width:36px;height:36px;border:0;background:transparent;font-size:24px;color:var(--muted);cursor:pointer}
+  .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.ph .small{display:inline}
+}
+@media (prefers-reduced-motion:reduce){.bk-panel,.scrim,.bd{transition:none}}
+</style>
 
 <script defer src="/api/config.js"></script>
 <script defer src="/assets/core.js"></script>
 <script defer src="/assets/content.js"></script>
 <script defer src="/assets/customer.js"></script>
-<script defer src="/assets/fancy-select.js"></script>
 <script defer src="/assets/pages/shared-index.js"></script>
 </body>
 </html>
