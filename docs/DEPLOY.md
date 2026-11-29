@@ -73,3 +73,19 @@ npm install
 PAYMENT_PROVIDERS=mock SEED_DEMO=1 ADMIN_EMAIL=a@b.lk ADMIN_PASSWORD=password123 npm run dev
 npm test                  # set TEST_DATABASE_URL to an empty throwaway database for the end-to-end tests
 ```
+
+## Security & go-live checklist
+
+Built in (nothing to set up):
+- Passwords are hashed (bcrypt); session cookies are HttpOnly, SameSite and Secure; staff sessions end after 12 hours.
+- Login protection: 15 tries per 15 minutes per connection, and any one account locks for 15 minutes after 8 wrong passwords.
+- Rate limits on every public action (booking, seat holds, ticket look-ups, applications, magic links), on staff/partner/check-in actions, on payment callbacks and on page views.
+- Payments: a gateway callback is never trusted alone (the app asks the gateway itself), the amount paid must match the booking, and the test gateway is refused on the live site.
+- Security headers (CSP, HSTS, no-sniff, referrer policy), cross-site form posts blocked, private staff data never cached.
+- Uploaded files are type-checked, size-limited and served sandboxed; vendor documents are only visible to staff.
+
+Before going live:
+1. `NODE_ENV=production` and `APP_URL=https://your-domain` are set.
+2. `ONEPAY_APP_ID`, `ONEPAY_APP_TOKEN`, `ONEPAY_HASH_SALT` and `PAYMENT_PROVIDERS=onepay` are set, and the OnePay Callback URL points to `https://your-domain/api/payments/webhook/onepay`.
+3. Remove `ADMIN_PASSWORD` after the first deploy; give every staff member their own account (Settings → Team) and use owner access only for owners.
+4. Make one small real payment and refund it in the OnePay dashboard.

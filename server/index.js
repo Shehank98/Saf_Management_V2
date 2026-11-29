@@ -54,12 +54,16 @@ app.get('/healthz', async (req, res) => {
 });
 
 // Gateway endpoints (webhooks, test checkout pages)
+app.use('/api/payments/webhook', limits.webhook);
 app.use(require('./routes/pay'));
+app.use(limits.pages);
 
 // APIs
-app.use('/api/admin', require('./routes/admin'));
-app.use('/api/partner', require('./routes/partner'));
-app.use('/api/checkin', require('./routes/checkin'));
+// Staff and partner data is private: never cached by browsers or proxies.
+const noStore = (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); };
+app.use('/api/admin', limits.staff, noStore, require('./routes/admin'));
+app.use('/api/partner', limits.staff, noStore, require('./routes/partner'));
+app.use('/api/checkin', limits.staff, noStore, require('./routes/checkin'));
 app.use('/api/cron/:job', U.wrap(async (req, res) => {
   const given = req.get('x-cron-secret') || req.query.secret;
   if (!given || given !== secrets.getCronSecret()) throw U.unauthorized('Bad cron secret');

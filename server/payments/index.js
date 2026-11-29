@@ -15,7 +15,8 @@ function enabled() {
     if (payhere.configured()) ids.push('payhere');
     if (!ids.length && !config.isProd) ids.push('mock');
   }
-  return ids.filter(id => ALL[id] && ALL[id].configured()).map(id => ALL[id]);
+  // The test gateway takes no money: never allow it on the live site, whatever the settings say.
+  return ids.filter(id => ALL[id] && ALL[id].configured() && !(config.isProd && id === 'mock')).map(id => ALL[id]);
 }
 const get = id => ALL[id];
 const list = () => enabled().map(p => ({ id: p.id, label: p.label }));

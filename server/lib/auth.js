@@ -8,6 +8,24 @@ const TTL_H = { ADMIN: 12, PARTNER: 24 * 30 };
 const DUMMY = bcrypt.hashSync('not-a-real-password', 10);
 
 const hashPassword = pw => bcrypt.hash(pw, 10);
+
+/* Per-account lockout: 8 wrong passwords for one email (from anywhere) locks it for 15 minutes.
+   The per-IP login limit alone would not stop a guesser that spreads tries over many addresses. */
+const FAILS = new Map(), MAX_FAILS = 8, LOCK_MS = 15 * 60 * 1000;
+function lockedOut(key) {
+  const f = FAILS.get(key); if (!f) return false;
+  if (Date.now() - f.first > LOCK_MS) { FAILS.delete(key); return false; }
+  return f.n >= MAX_FAILS;
+}
+function noteFail(key) {
+  const f = FAILS.get(key);
+  if (!f || Date.now() - f.first > LOCK_MS) FAILS.set(key, { n: 1, first: Date.now() }); else f.n++;
+  if (FAILS.size > 5000) for (const [k, v] of FAILS) if (Date.now() - v.first > LOCK_MS) FAILS.delete(k);
+}
+const clearFails = key => FAILS.delete(key);
+const LOCKED_MSG = 'Too many wrong passwords for this account. Please wait 15 minutes and try again.';
+/** The session token of this request (to keep it when other sessions are ended). */
+const tokenOf = (req, kind) => parseCookies(req)[COOKIE[kind]] || '';
 async function checkPassword(pw, hash) { return bcrypt.compare(String(pw || ''), hash || DUMMY).then(ok => ok && !!hash); }
 
 function parseCookies(req) {
@@ -77,4 +95,4 @@ const requireStaffOrPartner = U.wrap(async (req, res, next) => {
   throw U.unauthorized();
 });
 
-module.exports = { hashPassword, checkPassword, startSession, endSession, userFor, requireAdmin, requirePartner, requireStaffOrPartner, parseCookies };
+module.exports = { lockedOut, noteFail, clearFails, LOCKED_MSG, tokenOf, hashPassword, checkPassword, startSession, endSession, userFor, requireAdmin, requirePartner, requireStaffOrPartner, parseCookies };

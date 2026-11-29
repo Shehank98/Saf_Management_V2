@@ -20,10 +20,12 @@ const who = req => req.admin.name;
 
 /* ---------------- Login ---------------- */
 r.post('/login', limits.login, U.wrap(async (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase();
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 200), key = 'admin:' + email;
+  if (auth.lockedOut(key)) throw new U.HttpError(429, auth.LOCKED_MSG);
   const u = (await query('SELECT * FROM admin_users WHERE lower(email)=$1 AND active', [email])).rows[0];
   const ok = await auth.checkPassword(req.body.password, u && u.password_hash);
-  if (!u || !ok) throw new U.HttpError(401, 'Wrong email or password.');
+  if (!u || !ok) { auth.noteFail(key); throw new U.HttpError(401, 'Wrong email or password.'); }
+  auth.clearFails(key);
   await auth.startSession(res, 'ADMIN', u.id);
   res.json({ ok: true, name: u.name, role: u.role });
 }));
@@ -346,11 +348,16 @@ r.put('/team/:id', owner, U.wrap(async (req, res) => {
   }
   res.json({ ok: true });
 }));
-r.post('/password', staff, U.wrap(async (req, res) => {
+r.post('/password', limits.login, staff, U.wrap(async (req, res) => {
+  const key = 'admin:' + String(req.admin.email || '').toLowerCase();
+  if (auth.lockedOut(key)) throw new U.HttpError(429, auth.LOCKED_MSG);
   const ok = await auth.checkPassword(req.body.current, req.admin.password_hash);
-  if (!ok) throw U.bad('Your current password is wrong.');
+  if (!ok) { auth.noteFail(key); throw U.bad('Your current password is wrong.'); }
   if (String(req.body.next || '').length < 8) throw U.bad('Use a password with at least 8 characters.');
+  if (String(req.body.next).length > 200) throw U.bad('That password is too long.');
   await query('UPDATE admin_users SET password_hash=$2 WHERE id=$1', [req.admin.id, await auth.hashPassword(req.body.next)]);
+  // log out every other device that was signed in to this account
+  await query(`DELETE FROM auth_sessions WHERE kind='ADMIN' AND user_id=$1 AND token_hash<>$2`, [req.admin.id, U.sha256(auth.tokenOf(req, 'ADMIN'))]);
   res.json({ ok: true });
 }));
 

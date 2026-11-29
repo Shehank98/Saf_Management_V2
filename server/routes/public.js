@@ -278,7 +278,7 @@ r.get('/shared/:id', limits.poll, U.wrap(async (req, res) => {
 }));
 
 /** Lock / unlock one seat for 15 minutes while this browser is choosing (so two people can't pick the same seat). */
-r.post('/shared/:id/hold', limits.api, U.wrap(async (req, res) => {
+r.post('/shared/:id/hold', limits.hold, U.wrap(async (req, res) => {
   res.json(await shared.holdSeat(req.params.id, req.body.seat, req.body.token, req.body.on !== false));
 }));
 

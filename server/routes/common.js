@@ -5,7 +5,7 @@ const MULT = +process.env.RATE_LIMIT_MULTIPLIER || 1; // tests raise this; produ
 const limiter = (windowMin, max, message, skipIf = null) => rateLimit({
   windowMs: windowMin * 60 * 1000, limit: max * MULT, standardHeaders: true, legacyHeaders: false,
   skip: req => req.path === '/config.js' || (skipIf ? skipIf(req) : false), // config.js is loaded by <script> tags, so it must never answer with JSON errors
-  handler: (req, res) => res.status(429).json({ error: message || 'Too many attempts. Please wait a few minutes and try again.' }),
+  handler: (req, res) => { const msg = message || 'Too many attempts. Please wait a few minutes and try again.'; if (req.accepts(['json', 'html']) === 'html' && !req.path.startsWith('/api')) return res.status(429).type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Please slow down</title><p style="font:16px system-ui;padding:40px;text-align:center">${msg}</p>`); res.status(429).json({ error: msg }); },
 });
 
 function signed(req) {
@@ -27,6 +27,14 @@ const limits = {
   apply: limiter(60, 10),
   magic: limiter(15, 8),
   api: limiter(1, 300),
+  // Logged-in staff, partners and check-in: busy pages refresh often, so generous, but still capped.
+  staff: limiter(1, 600),
+  // Payment gateway callbacks: each one makes us call the gateway back, so cap them.
+  webhook: limiter(1, 60, 'Too many requests.'),
+  // Holding seats: stops one visitor from locking every seat of every jeep.
+  hold: limiter(5, 80, 'Too many seat changes. Please wait a few minutes.'),
+  // Every page (not files): stops scraping and floods.
+  pages: limiter(1, 300, null, req => req.method !== 'GET' || /^\/(api|assets|vendor|icons|gallery|media|brand|healthz)\b/.test(req.path) || /\.[a-z0-9]{2,5}$/i.test(req.path)),
 };
 
 /** Reject cross-site form posts: if the browser sends an Origin it must be us. */

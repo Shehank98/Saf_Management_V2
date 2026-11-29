@@ -883,3 +883,27 @@ test('branding: logo and favicon uploads, home banner photo (built-in until one 
   assert.equal((await admin('DELETE', '/api/admin/branding/logo')).status, 200);
   assert.equal((await fetch(base + '/brand/logo', { redirect: 'manual' })).status, 302);
 });
+
+test('security: an account locks after 8 wrong passwords, even when the next try is right', async () => {
+  const email = 'lockout-test@example.com';
+  for (let i = 0; i < 8; i++) assert.equal((await api('POST', '/api/admin/login', { email, password: 'wrong-' + i })).status, 401);
+  const r = await api('POST', '/api/admin/login', { email, password: 'whatever' });
+  assert.equal(r.status, 429); assert.match(r.json.error, /15 minutes/);
+  for (let i = 0; i < 8; i++) await api('POST', '/api/partner/login', { email, password: 'wrong-' + i });
+  assert.equal((await api('POST', '/api/partner/login', { email, password: 'x' })).status, 429, 'partner logins lock too');
+});
+
+test('security: headers, private data never cached, unknown payment gateway refused', async () => {
+  const page = await fetch(base + '/');
+  assert.match(page.headers.get('content-security-policy') || '', /default-src 'self'/);
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(page.headers.get('x-powered-by'), null);
+  assert.match(page.headers.get('referrer-policy') || '', /strict-origin/);
+  assert.equal((await admin('GET', '/api/admin/me')).status, 200);
+  const me = await fetch(base + '/api/admin/me', { headers: { cookie: adminCookie } });
+  assert.equal(me.headers.get('cache-control'), 'no-store');
+  assert.equal((await api('GET', '/api/admin/me')).status, 401, 'no session, no data');
+  assert.equal((await fetch(base + '/api/payments/webhook/nope', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 404);
+  const cross = await fetch(base + '/api/admin/logout', { method: 'POST', headers: { origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(cross.status, 403, 'cross-site posts are blocked');
+});

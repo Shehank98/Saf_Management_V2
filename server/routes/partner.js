@@ -16,10 +16,12 @@ const r = express.Router();
 const ROLE_LABEL = { JEEP: 'Jeep + driver', GUIDE: 'Tracker / guide', MEALS: 'Meals' };
 
 r.post('/login', limits.login, U.wrap(async (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase();
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 200), key = 'partner:' + email;
+  if (auth.lockedOut(key)) throw new U.HttpError(429, auth.LOCKED_MSG);
   const p = (await query(`SELECT * FROM partners WHERE lower(email)=$1 AND status IN ('ACTIVE','PAUSED') LIMIT 1`, [email])).rows[0];
   const ok = await auth.checkPassword(req.body.password, p && p.password_hash);
-  if (!p || !ok) throw new U.HttpError(401, 'Wrong email or password. You can also ask for a login link by email.');
+  if (!p || !ok) { auth.noteFail(key); throw new U.HttpError(401, 'Wrong email or password. You can also ask for a login link by email.'); }
+  auth.clearFails(key);
   await auth.startSession(res, 'PARTNER', p.id);
   res.json({ ok: true });
 }));
