@@ -124,9 +124,9 @@ async function pickSeats() {
   const ico = d => `<svg class="fi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = { time: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), pin: ico('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'), tag: ico('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>'), seat: ico('<path d="M7 4h7a2 2 0 0 1 2 2v7H7z"/><path d="M5 13h14v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/>') };
   const parkShort = () => String(park.name || '').replace(/ National Park$/, '');
-  function head() {
+  function head(slim = true) {
     const ss = seatsSorted();
-    return `<div class="slim fade"><div><b>${esc(parkShort())} · ${esc(s.short || s.name)}</b><span>${shortDate(trip.date)} · pickup ${esc(s.pickup)}</span></div>${ss.length ? `<span class="slim-seat">Seat${ss.length > 1 ? 's' : ''} ${ss.join(', ')}</span>` : ''}</div>
+    return `${slim ? `<div class="slim fade"><div><b>${esc(parkShort())} · ${esc(s.short || s.name)}</b><span>${shortDate(trip.date)} · pickup ${esc(s.pickup)}</span></div>${ss.length ? `<span class="slim-seat">Seat${ss.length > 1 ? 's' : ''} ${ss.join(', ')}</span>` : ''}</div>` : ''}
     <div class="road" aria-label="Step ${step + 1} of 4"><div class="road-line"><i style="width:${(step + .5) / 4 * 100}%"></i><span class="road-jeep" style="left:${(step + .5) / 4 * 100}%">${JEEP('#fff6e6', 30, 19)}</span></div>
     <div class="road-steps">${['Seats', 'Details', 'Payment', 'E-ticket'].map((l, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}">${i < step ? '✓ ' : ''}${l}</span>`).join('')}</div></div>`;
   }
@@ -204,30 +204,13 @@ async function pickSeats() {
 
   function render(msg) {
     $('#ba').textContent = fmt(total()); $('#bl').textContent = mine.size ? `${mine.size} seat${mine.size > 1 ? 's' : ''}` : 'Pick seats'; $('#bk').style.visibility = step ? 'visible' : 'hidden';
-    let h = step === 0 ? '' : head();
+    let h = step === 0 ? '' : head(step !== 1);
     if (msg) h += `<div class="note bad" style="margin-bottom:12px">${esc(msg)}</div>`;
     if (step === 0) {
       h += pass();
       $('#nx').textContent = mine.size ? 'Continue' : 'Pick a seat'; $('#nx').disabled = !mine.size;
     }
-    if (step === 1) {
-      const ss = seatsSorted();
-      h += `<div class="cols"><div class="card"><h2 style="font-size:20px;margin-bottom:12px">Your details</h2>
-      <div class="field"><label for="fn">Full name</label><input class="inp" id="fn" autocomplete="name" value="${esc(f.name)}"></div>
-      <div class="field"><label for="fp">Mobile number</label><div class="phone"><select class="inp" id="fc" aria-label="Country code">${['+94', '+44', '+49', '+33', '+91', '+1', '+61', '+81', '+39', '+31', '+86', '+7', '+46', '+41'].map(c => `<option ${c === f.cc ? 'selected' : ''}>${c}</option>`).join('')}</select><input class="inp" id="fp" inputmode="tel" autocomplete="tel-national" value="${esc(f.phone)}"></div></div>
-      <div class="field"><label for="fe">Email (your e-ticket goes here)</label><input class="inp" id="fe" type="email" autocomplete="email" value="${esc(f.email)}"></div>
-      <div class="sec"><h3>Pickup</h3><div class="grid" style="gap:8px;grid-template-columns:1fr 1fr">
-        <button type="button" class="opt ${f.pmode === 'hotel' ? 'on' : ''}" data-pm="hotel" style="padding:12px 40px 12px 14px"><span class="radio"></span><b>From my hotel</b><div class="tiny muted">Free within ${park.radiusKm} km</div></button>
-        <button type="button" class="opt ${f.pmode === 'office' ? 'on' : ''}" data-pm="office" style="padding:12px 40px 12px 14px"><span class="radio"></span><b>Meet at our office</b><div class="tiny muted">${esc(park.office || CFG.office || '')}</div></button></div>
-        ${f.pmode === 'hotel' ? `<div class="field" style="margin-top:10px"><label for="fh">Hotel name</label><input class="inp" id="fh" value="${esc(f.hotel)}" placeholder="Where are you staying?"></div>
-        <div class="msearch"><input class="inp" id="ps" placeholder="Search your hotel or town in Sri Lanka" autocomplete="off"><div class="mres" id="pr"></div></div>
-        <div class="lmap" id="pmap"></div><p class="tiny muted" id="pinfo" style="margin:6px 0 0">${f.km != null ? pinText() : 'Tap the map or search to drop a pin on your hotel.'}</p>` : `<p class="small muted" style="margin:10px 0 0">Please be at our office ${esc(park.office || CFG.office || '')} by ${s.pickup}.</p>`}</div>
-      <div class="sec"><h3>Extras</h3>
-        ${EXTRAS.meals ? `<p class="small muted" style="margin:0">Meal pack, +${fmt(MEAL_PRICE)} per seat</p>${ss.map(n => `<div class="mrow"><span class="small"><b>Seat ${n}</b></span><select class="inp" data-seat="${n}" aria-label="Meal for seat ${n}">${[MEAL_NONE, ...MEAL_OPTS].map(o => `<option ${o === (f.meal[n] || MEAL_NONE) ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`).join('')}` : ''}
-        <div style="margin-top:8px">${EXTRAS.bino ? `<div class="xrow"><div><b>${esc(EXTRAS.bino.name)}</b><div class="tiny muted">+${fmt(EXTRAS.bino.price)} for your group</div></div><button type="button" class="switch ${f.bino ? 'on' : ''}" id="xb" role="switch" aria-checked="${f.bino}" aria-label="Binoculars"></button></div>` : ''}
-        ${EXTRAS.guide ? `<div class="xrow"><div><b>${esc(EXTRAS.guide.name)}</b><div class="tiny muted">+${fmt(EXTRAS.guide.price)} for your group · an expert guide joins the jeep</div></div><button type="button" class="switch ${f.guide ? 'on' : ''}" id="xg" role="switch" aria-checked="${f.guide}" aria-label="Request a guide"></button></div>` : ''}</div></div></div>
-      <div>${summary()}</div></div>`;
-    }
+    if (step === 1) h += chatStep();
     if (step === 2) {
       // These seats (with the ones already booked) are enough for the jeep to run, so there is nothing to wait for: payment is needed now.
       const goesAhead = online && (taken.size + mine.size) >= minSeats;
@@ -253,27 +236,101 @@ async function pickSeats() {
       if (ok && on) toast(`Seat ${n} is yours for ${trip.holdMin} minutes`);
       render();
     });
-    if (step === 1) {
-      const chk = () => {
-        f.name = $('#fn').value.trim(); f.cc = $('#fc').value; f.phone = $('#fp').value.replace(/\D/g, ''); f.email = $('#fe').value.trim();
-        if ($('#fh')) f.hotel = $('#fh').value.trim();
-        const pickOk = f.pmode === 'office' || (f.hotel.length > 1 && f.km != null && f.km <= park.radiusKm);
-        $('#nx').disabled = !(f.name.length > 1 && f.phone.length >= 7 && /^\S+@\S+\.\S+$/.test(f.email) && pickOk);
-      };
-      ['fn', 'fp', 'fe', 'fh'].forEach(i => { const el = $('#' + i); if (el) el.oninput = chk });
-      $('#fc').onchange = chk;
-      $$('[data-pm]').forEach(o => o.onclick = () => { readForm(); f.pmode = o.dataset.pm; render() });
-      $$('[data-seat]').forEach(sl => sl.onchange = () => { f.meal[sl.dataset.seat] = sl.value; refreshSum() });
-      const xb = $('#xb'); if (xb) xb.onclick = () => { f.bino = !f.bino; xb.classList.toggle('on', f.bino); xb.setAttribute('aria-checked', f.bino); refreshSum() };
-      const xg = $('#xg'); if (xg) xg.onclick = () => { f.guide = !f.guide; xg.classList.toggle('on', f.guide); xg.setAttribute('aria-checked', f.guide); refreshSum() };
-      if (f.pmode === 'hotel') pickupMap(chk);
-      $('#nx').textContent = 'Continue'; chk();
-    }
+    if (step === 1) wireChat();
     if (step === 2) {
       $$('.opt[data-v]').forEach(o => o.onclick = () => { f.pay = o.dataset.v; render() });
       $$('.opt[data-p]').forEach(o => o.onclick = () => { f.provider = o.dataset.p; render() });
       const chk = () => { f.terms = $('#ft').checked; $('#nx').disabled = !f.terms }; $('#ft').onchange = chk; chk();
     }
+  }
+
+  /* ---------- Step 2 "Your details": a short chat, with the e-ticket filling in as the guest answers ---------- */
+  const hasExtras = !!(EXTRAS.meals || EXTRAS.bino || EXTRAS.guide);
+  const first = () => String(f.name || '').trim().split(' ')[0];
+  const mealAll = () => { const v = seatsSorted().map(n => f.meal[n] || MEAL_NONE); return v.every(x => x === v[0]) ? v[0] : 'mixed' };
+  const extrasText = () => [mealCount() ? `Meal pack × ${mealCount()}` : '', f.bino && EXTRAS.bino ? EXTRAS.bino.name : '', f.guide && EXTRAS.guide ? EXTRAS.guide.name : ''].filter(Boolean).join(' · ');
+  const pickupOk = () => f.pmode === 'office' ? f.pmodeSet : (String(f.hotel).length > 1 && f.km != null && f.km <= park.radiusKm);
+  const QS = () => [
+    { k: 'name', ask: `Seat${mine.size > 1 ? 's' : ''} ${seatsSorted().join(', ')} ${mine.size > 1 ? 'are' : 'is'} yours! What's your full name?`, ans: () => f.name, ok: () => String(f.name).trim().length > 1 },
+    { k: 'phone', ask: `Thanks ${esc(first())}! What's your mobile (WhatsApp) number? Your driver sends pickup updates here.`, ans: () => `${f.cc} ${f.phone}`, ok: () => String(f.phone).length >= 7 },
+    { k: 'email', ask: 'And your email? Your e-ticket goes there.', ans: () => f.email, ok: () => /^\S+@\S+\.\S+$/.test(f.email) },
+    { k: 'pickup', ask: `Where should we pick you up? Hotel pickup is free within ${park.radiusKm} km.`, ans: () => f.pmode === 'office' ? `I'll meet you at the office` : `${f.hotel} · ${f.km} km`, ok: pickupOk },
+    ...(hasExtras ? [{ k: 'extras', ask: 'Would you like any extras?', ans: () => extrasText() || 'No extras, thanks', ok: () => !!f.extrasDone }] : []),
+  ];
+  const firstOpen = () => { const q = QS(); const i = q.findIndex(x => !x.ok()); return i < 0 ? q.length : i };
+  const BOT = '<i class="ch-av" aria-hidden="true">🐘</i>';
+  function ticket() {
+    const ss = seatsSorted(), t0 = String(s.time || '').split(' - ')[0];
+    const from = f.pmode === 'office' && f.pmodeSet ? 'Our office' : f.hotel && f.km != null ? f.hotel : '';
+    const v = (x, ph) => x ? esc(x) : `<span class="tk-ph">${ph}</span>`;
+    return `<aside class="tk pass" id="tk" aria-label="Your e-ticket preview" aria-live="polite">
+      <div class="tk-top"><span class="pass-k">Passenger</span><b class="tk-name">${v(f.name, 'Your name')}</b>
+        <div class="tk-g"><div><span class="pass-k">Park</span><b>${esc(parkShort())}</b></div><div><span class="pass-k">Date</span><b>${shortDate(trip.date)}</b></div>
+        <div><span class="pass-k">${esc(s.short || 'Safari')}</span><b>${esc(t0)}</b></div><div><span class="pass-k">Seat${ss.length > 1 ? 's' : ''}</span><b>${ss.join(', ')}</b></div></div></div>
+      <div class="tear" aria-hidden="true"></div>
+      <div class="tk-bot"><div class="tk-qr" aria-hidden="true"></div><div class="tk-more"><span class="pass-k">Pickup ${esc(s.pickup)} from</span><b>${v(from, 'Not chosen yet')}</b>
+        ${extrasText() ? `<span class="pass-k" style="margin-top:6px">Extras</span><b>${esc(extrasText())}</b>` : ''}
+        <span class="pass-k" style="margin-top:6px">Total</span><b class="tk-tot">${fmt(total())}</b></div></div></aside>`;
+  }
+  function inputFor(q) {
+    if (q.k === 'name') return `<form class="ch-in" data-k="name"><input class="inp" id="fn" autocomplete="name" placeholder="Full name" value="${esc(f.name)}" aria-label="Full name"><button class="ch-send" aria-label="Send">↑</button></form>`;
+    if (q.k === 'phone') return `<form class="ch-in" data-k="phone"><select class="inp ch-cc" id="fc" aria-label="Country code">${['+94', '+44', '+49', '+33', '+91', '+1', '+61', '+81', '+39', '+31', '+86', '+7', '+46', '+41'].map(c => `<option ${c === f.cc ? 'selected' : ''}>${c}</option>`).join('')}</select><input class="inp" id="fp" inputmode="tel" autocomplete="tel-national" placeholder="Mobile number" value="${esc(f.phone)}" aria-label="Mobile number"><button class="ch-send" aria-label="Send">↑</button></form>`;
+    if (q.k === 'email') return `<form class="ch-in" data-k="email"><input class="inp" id="fe" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(f.email)}" aria-label="Email"><button class="ch-send" aria-label="Send">↑</button></form>`;
+    if (q.k === 'pickup') {
+      if (f.pmode !== 'hotel' || !f.hotelOpen) return `<div class="ch-opts"><button type="button" class="ch-o" data-pm="hotel">🏨 From my hotel</button><button type="button" class="ch-o" data-pm="office">🏢 Meet at your office</button></div>`;
+      return `<div class="ch-hotel"><input class="inp" id="fh" value="${esc(f.hotel)}" placeholder="Hotel name" aria-label="Hotel name">
+        <div class="msearch"><input class="inp" id="ps" placeholder="Search your hotel or town" autocomplete="off" aria-label="Search your hotel or town"><div class="mres" id="pr"></div></div>
+        <div class="lmap" id="pmap"></div><p class="tiny muted" id="pinfo" style="margin:6px 0 0">${f.km != null ? esc(pinText()) : 'Search, or tap the map to drop a pin on your hotel.'}</p>
+        <div class="ch-row"><button type="button" class="lnk" data-pm="office">Meet at the office instead</button><button type="button" class="btn primary sm" id="hotelOk">Use this hotel</button></div></div>`;
+    }
+    if (q.k === 'extras') return `<div class="ch-ex">
+      ${EXTRAS.meals ? `<label class="ch-meal"><span>🍱 Meal pack <small>+${fmt(MEAL_PRICE)} a seat</small></span><select class="inp" id="fm" aria-label="Meal pack">${[MEAL_NONE, ...MEAL_OPTS].map(o => `<option ${o === mealAll() ? 'selected' : ''}>${o}</option>`).join('')}${mealAll() === 'mixed' ? '<option selected>mixed</option>' : ''}</select></label>` : ''}
+      <div class="ch-opts">${EXTRAS.bino ? `<button type="button" class="ch-o ${f.bino ? 'on' : ''}" id="xb" aria-pressed="${f.bino}">🔭 ${esc(EXTRAS.bino.name)} <small>+${fmt(EXTRAS.bino.price)}</small></button>` : ''}${EXTRAS.guide ? `<button type="button" class="ch-o ${f.guide ? 'on' : ''}" id="xg" aria-pressed="${f.guide}">🧑‍🏫 ${esc(EXTRAS.guide.name)} <small>+${fmt(EXTRAS.guide.price)}</small></button>` : ''}</div>
+      <button type="button" class="btn primary sm" id="exDone">${extrasText() ? 'Done' : 'No extras, thanks'}</button></div>`;
+    return '';
+  }
+  function chatStep() {
+    const q = QS(), cur = Math.min(f.q != null ? f.q : firstOpen(), q.length);
+    let c = '';
+    q.forEach((x, i) => {
+      if (i > cur) return;
+      c += `<div class="ch-l">${BOT}<div class="ch-b us">${x.ask}</div></div>`;
+      if (i < cur) c += `<div class="ch-r"><div class="ch-b me">${esc(x.ans())}</div><button type="button" class="ch-edit" data-edit="${i}">Edit</button></div>`;
+    });
+    if (cur >= q.length) c += `<div class="ch-l">${BOT}<div class="ch-b us"><b>All set${first() ? ', ' + esc(first()) : ''}!</b> Check your ticket, then continue to payment.</div></div>`;
+    return `<div class="chatwrap"><section class="chat card" aria-label="Your details">${c}${cur < q.length ? `<div class="ch-input">${inputFor(q[cur])}</div>` : ''}</section>${ticket()}</div>`;
+  }
+  const refreshTicket = () => { const t = $('#tk'); if (t) t.outerHTML = ticket(); $('#ba').textContent = fmt(total()) };
+  const advance = () => { f.q = null; render(); const i = $('.ch-input input, .ch-input select'); if (i && !matchMedia('(max-width:700px)').matches) i.focus(); const last = $('.ch-input') || $$('.ch-l').pop(); if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) };
+  function wireChat() {
+    const q = QS(), done = firstOpen() >= q.length && f.q == null;
+    $('#nx').textContent = 'Continue'; $('#nx').disabled = !done;
+    $$('.ch-edit').forEach(b => b.onclick = () => { f.q = +b.dataset.edit; if (QS()[f.q].k === 'pickup') f.hotelOpen = f.pmode === 'hotel'; if (QS()[f.q].k === 'extras') f.extrasDone = false; render() });
+    const form = $('.ch-in');
+    if (form) {
+      const live = () => { readForm(); refreshTicket() };
+      ['fn', 'fp', 'fe'].forEach(i => { const el = $('#' + i); if (el) el.oninput = live });
+      const fc = $('#fc'); if (fc) fc.onchange = () => { f.cc = fc.value };
+      form.onsubmit = e => {
+        e.preventDefault(); readForm(); if (fc) f.cc = fc.value;
+        const x = QS().find(y => y.k === form.dataset.k);
+        if (!x.ok()) { toast(form.dataset.k === 'email' ? 'Please check the email address.' : form.dataset.k === 'phone' ? 'Please enter your mobile number.' : 'Please enter your full name.'); return }
+        advance();
+      };
+    }
+    $$('[data-pm]').forEach(o => o.onclick = () => {
+      readForm(); f.pmode = o.dataset.pm;
+      if (f.pmode === 'office') { f.pmodeSet = true; f.hotelOpen = false; advance() } else { f.pmodeSet = false; f.hotelOpen = true; render(); const hb = $('.ch-hotel'); if (hb) hb.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
+    });
+    if ($('#pmap')) {
+      const hk = () => { readForm(); const ok = $('#hotelOk'); if (ok) ok.disabled = !pickupOk(); refreshTicket() };
+      $('#fh').oninput = hk; pickupMap(hk); hk();
+      $('#hotelOk').onclick = () => { readForm(); if (pickupOk()) { f.hotelOpen = false; advance() } };
+    }
+    const fm = $('#fm'); if (fm) fm.onchange = () => { if (fm.value !== 'mixed') seatsSorted().forEach(n => f.meal[n] = fm.value); refreshTicket(); const d = $('#exDone'); if (d) d.textContent = extrasText() ? 'Done' : 'No extras, thanks' };
+    const tog = (id, key) => { const b = $(id); if (b) b.onclick = () => { f[key] = !f[key]; b.classList.toggle('on', f[key]); b.setAttribute('aria-pressed', f[key]); refreshTicket(); $('#exDone').textContent = extrasText() ? 'Done' : 'No extras, thanks' } };
+    tog('#xb', 'bino'); tog('#xg', 'guide');
+    const ed = $('#exDone'); if (ed) ed.onclick = () => { f.extrasDone = true; advance() };
   }
   function refreshSum() { const sm = $('.sum'); if (sm) { sm.outerHTML = summary(); wireTimer() } $('#ba').textContent = fmt(total()) }
   function readForm() { ['fn', 'fp', 'fe', 'fh'].forEach(i => { const el = $('#' + i); if (!el) return; ({ fn: v => f.name = v, fp: v => f.phone = v.replace(/\D/g, ''), fe: v => f.email = v, fh: v => f.hotel = v })[i](el.value.trim()) }) }
@@ -290,7 +347,7 @@ async function pickSeats() {
       if (!inSriLanka(lat, lng)) return toast('Please drop the pin in Sri Lanka.');
       f.lat = lat; f.lng = lng; f.km = Math.round(haversine(base[0], base[1], lat, lng) * 10) / 10;
       if (!pin) { pin = L.marker([lat, lng], { draggable: true }).addTo(map); pin.on('dragend', () => { const p = pin.getLatLng(); put(p.lat, p.lng) }) } else pin.setLatLng([lat, lng]);
-      if (name && !$('#fh').value) $('#fh').value = name;
+      const fh = $('#fh'); if (name && fh && !fh.value) fh.value = name;
       $('#pinfo').innerHTML = esc(pinText()); $('#pinfo').style.color = f.km <= park.radiusKm ? 'var(--ok)' : 'var(--bad)';
       chk();
     };
