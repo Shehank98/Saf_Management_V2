@@ -204,7 +204,7 @@ async function pickSeats() {
 
   function render(msg) {
     $('#ba').textContent = fmt(total()); $('#bl').textContent = mine.size ? `${mine.size} seat${mine.size > 1 ? 's' : ''}` : 'Pick seats'; $('#bk').style.visibility = step ? 'visible' : 'hidden';
-    let h = step === 0 ? '' : head(step !== 1);
+    let h = step === 0 ? '' : head(false);
     if (msg) h += `<div class="note bad" style="margin-bottom:12px">${esc(msg)}</div>`;
     if (step === 0) {
       h += pass();
@@ -213,17 +213,10 @@ async function pickSeats() {
     if (step === 1) h += chatStep();
     if (step === 2) {
       // These seats (with the ones already booked) are enough for the jeep to run, so there is nothing to wait for: payment is needed now.
-      const goesAhead = online && (taken.size + mine.size) >= minSeats;
-      if (goesAhead) f.pay = 'card';
+      const count = taken.size + mine.size, goesAhead = online && count >= minSeats;
+      if (goesAhead || !trip.allowLater) f.pay = online ? 'card' : 'later';
       const due = f.pay === 'card' ? total() : 0;
-      h += `<div class="cols"><div><div class="grid" style="gap:10px">
-      ${online ? `<button class="opt ${f.pay === 'card' ? 'on' : ''}" data-v="card"><span class="radio"></span><b>Pay now · ${fmt(total())}</b><p class="small muted" style="margin:4px 40px 0 0">Your seat is locked in. Full refund if the trip doesn't run.</p></button>` : ''}
-      ${goesAhead ? `<div class="note ok" style="margin:0"><b>Your safari is going ahead!</b> With ${mine.size === 1 ? 'this seat' : 'these seats'} the jeep has the ${minSeats} guests it needs, so please pay now to lock ${mine.size === 1 ? 'it' : 'them'} in.</div>` : ''}
-      ${trip.allowLater && !goesAhead ? `<button class="opt ${f.pay === 'later' ? 'on' : ''}" data-v="later"><span class="radio"></span><b>Reserve now, pay later</b><p class="small muted" style="margin:4px 40px 0 0">Free hold. We email a payment link when ${minSeats} seats are reserved. Pay within ${trip.payWindowH} hours or the seat is released.</p></button>` : ''}</div>
-      ${f.pay === 'card' ? `<div class="card" style="margin-top:12px"><b style="display:block;margin-bottom:8px">How do you want to pay?</b>${CFG.providers.length > 1 ? `<div class="grid" style="gap:8px;margin-bottom:10px">${CFG.providers.map(x => `<button type="button" class="opt ${x.id === f.provider ? 'on' : ''}" data-p="${x.id}" style="padding:12px 44px 12px 14px"><span class="radio"></span><b>${esc(x.label)}</b></button>`).join('')}</div>` : ''}<p class="small muted" style="margin:0">You'll pay on a secure page run by <b>${esc((CFG.providers.find(x => x.id === f.provider) || {}).label || 'our payment partner')}</b>. Your card details never touch our website.</p></div>` : ''}
-      ${!goesAhead ? soloNote(Math.max(0, minSeats - (taken.size + mine.size)), Math.max(0, minSeats - (taken.size + mine.size)) * trip.price, trip.cancelAt) : ''}
-      <label class="chk"><input type="checkbox" id="ft" ${f.terms ? 'checked' : ''}><span>I agree to the shared safari terms and cancellation policy. <span class="muted">${esc(policyText())}</span></span></label></div>
-      <div>${summary()}</div></div>`;
+      h += payStep(goesAhead, count, due);
       $('#nx').textContent = due ? `Pay ${fmt(due)}` : 'Reserve my seat';
     }
     $('#root').innerHTML = h; wireTimer();
@@ -238,9 +231,10 @@ async function pickSeats() {
     });
     if (step === 1) wireChat();
     if (step === 2) {
-      $$('.opt[data-v]').forEach(o => o.onclick = () => { f.pay = o.dataset.v; render() });
+      $$('[data-v]').forEach(o => o.onclick = () => { f.pay = o.dataset.v; render() });
       $$('.opt[data-p]').forEach(o => o.onclick = () => { f.provider = o.dataset.p; render() });
-      const chk = () => { f.terms = $('#ft').checked; $('#nx').disabled = !f.terms }; $('#ft').onchange = chk; chk();
+      const chk = () => { f.terms = $('#ft').checked; $('#nx').disabled = !f.terms; const pb = $('#payIn'); if (pb) pb.disabled = !f.terms }; $('#ft').onchange = chk; chk();
+      const pb = $('#payIn'); if (pb) pb.onclick = () => $('#nx').click();
     }
   }
 
@@ -334,6 +328,44 @@ async function pickSeats() {
     const tog = (id, key) => { const b = $(id); if (b) b.onclick = () => { f[key] = !f[key]; b.classList.toggle('on', f[key]); b.setAttribute('aria-pressed', f[key]); refreshTicket(); $('#exDone').textContent = extrasText() ? 'Done' : 'No extras, thanks' } };
     tog('#xb', 'bino'); tog('#xg', 'guide');
     const ed = $('#exDone'); if (ed) ed.onclick = () => { f.extrasDone = true; advance() };
+  }
+
+  /* ---------- Step 3 "Payment": the ticket again, with the jeep meter showing how close the safari is to running ---------- */
+  function payStep(goesAhead, count, due) {
+    const ss = seatsSorted(), need = Math.max(0, minSeats - count), wasOn = taken.size >= minSeats;
+    const others = [...taken].sort((a, b) => a - b);
+    let boxes = '', k = 0;
+    const box = (cls, txt, lbl) => { k++; return `<span class="pm-s ${cls}" style="--n:${k}" title="${lbl}">${txt}</span>${k === minSeats && k < maxSeats ? `<span class="pm-goal" aria-hidden="true"><i>${minSeats}</i></span>` : ''}` };
+    others.forEach(n => boxes += box('o', n, 'Booked by another guest'));
+    ss.forEach(n => boxes += box('y', n, 'Your seat'));
+    for (let i = count; i < maxSeats; i++) boxes += box('e', '', 'Free seat');
+    const head = goesAhead ? (wasOn ? 'Your safari is on! 🎉' : 'You made it happen! 🎉') : online ? 'Almost there!' : 'Reserve your seat';
+    const sub = goesAhead ? (wasOn ? `This jeep is already going. Pay now to lock your seat${ss.length > 1 ? 's' : ''} in.` : `Your ${ss.length > 1 ? ss.length + ' seats' : 'seat'} (orange) complete${ss.length > 1 ? '' : 's'} the jeep. Pay now to lock ${ss.length > 1 ? 'them' : 'it'} in.`)
+      : trip.allowLater && online ? `Lock your seat now, or reserve it free and pay when ${need === 1 ? '1 more guest joins' : need + ' more join'}.` : `We need ${need} more guest${need === 1 ? '' : 's'} for this jeep to run.`;
+    const extras = [mealCount() ? `Meal × ${mealCount()}` : '', f.bino && EXTRAS.bino ? EXTRAS.bino.name : '', f.guide && EXTRAS.guide ? EXTRAS.guide.name : ''].filter(Boolean).join(' · ');
+    const t0 = String(s.time || '').split(' - ')[0];
+    const provs = f.pay === 'card' && CFG.providers.length > 1 ? `<div class="pm-prov">${CFG.providers.map(x => `<button type="button" class="opt ${x.id === f.provider ? 'on' : ''}" data-p="${x.id}"><span class="radio"></span><b>${esc(x.label)}</b></button>`).join('')}</div>` : '';
+    return `<section class="pass pm fade" aria-label="Payment">
+      <div class="pass-top"><div class="pass-g pm-g">
+        <div class="pg-park"><span class="pass-k">Passenger</span><b class="pass-park">${esc(f.name || '')}</b></div>
+        <div><span class="pass-k">${esc(parkShort())}</span><b>${shortDate(trip.date)}</b></div>
+        <div><span class="pass-k">${esc(s.short || 'Safari')} · pickup</span><b>${esc(s.pickup)}</b></div>
+        <div><span class="pass-k">Seat${ss.length > 1 ? 's' : ''}</span><b>${ss.join(', ')}</b></div></div></div>
+      <div class="tear" aria-hidden="true"></div>
+      <div class="pm-b">
+        <div class="pm-meter" role="img" aria-label="${count} of ${minSeats} guests needed${goesAhead ? ', safari is on' : ''}">${boxes}</div>
+        <div class="pm-chip ${goesAhead ? 'on' : ''}">${goesAhead ? `${Math.min(count, minSeats)} of ${minSeats} needed ✓ Safari is on` : `${count} of ${minSeats} · ${need} more needed`}</div>
+        <h2 class="pm-h">${head}</h2><p class="pm-p">${sub}</p>
+        ${!goesAhead && online && trip.allowLater ? `<div class="pm-opts">
+          <button type="button" class="pm-o ${f.pay === 'card' ? 'on' : ''}" data-v="card"><span class="rd"></span><span><b>Pay now · ${fmt(total())}</b><small>Seat locked in. Full refund if it doesn't run.</small></span></button>
+          <button type="button" class="pm-o ${f.pay === 'later' ? 'on' : ''}" data-v="later"><span class="rd"></span><span><b>Reserve now, pay later</b><small>Free. We email a pay link when ${minSeats} seats are reserved (${trip.payWindowH} h to pay).</small></span></button></div>` : ''}
+        ${provs}
+        <div class="pm-tot"><span>${ss.length} seat${ss.length > 1 ? 's' : ''}${extras ? ' · ' + esc(extras) : ''}</span><b>${f.pay === 'card' ? fmt(total()) : fmt(0) + ' now'}</b></div>
+        <label class="pm-chk"><input type="checkbox" id="ft" ${f.terms ? 'checked' : ''}><span>I agree to the terms and cancellation policy <details class="pm-pol"><summary>Read</summary>${esc(policyText())}</details></span></label>
+        <button type="button" class="pm-btn" id="payIn">${due ? `Pay ${fmt(due)} now →` : 'Reserve my seat free →'}</button>
+        <div class="pm-trust">🔒 ${f.pay === 'card' ? `Secure card page by ${esc((CFG.providers.find(x => x.id === f.provider) || {}).label || 'our payment partner')}` : 'Nothing to pay now'} · full refund if the jeep doesn't run</div>
+      </div></section>
+      ${!goesAhead && need > 0 ? `<details class="howto"><summary>Not enough guests? You can still go</summary>${soloNote(need, need * trip.price, trip.cancelAt)}</details>` : ''}`;
   }
   function refreshSum() { const sm = $('.sum'); if (sm) { sm.outerHTML = summary(); wireTimer() } $('#ba').textContent = fmt(total()) }
   function readForm() { ['fn', 'fp', 'fe', 'fh'].forEach(i => { const el = $('#' + i); if (!el) return; ({ fn: v => f.name = v, fp: v => f.phone = v.replace(/\D/g, ''), fe: v => f.email = v, fh: v => f.hotel = v })[i](el.value.trim()) }) }
