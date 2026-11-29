@@ -8,7 +8,7 @@ const KINDS = { logo: { key: 'logoId', max: 2 * 1024 * 1024, svg: true }, favico
 /** Banner photo used until the office uploads its own (a leopard in Yala). */
 const DEFAULT_HERO = '/assets/gallery/02.jpg';
 /** Built-in logo (the round badge) until the office uploads its own. */
-const DEFAULT_LOGO = '/icons/logo.png';
+const DEFAULT_LOGO = '/icons/logo.png?v=2';
 /** Banner mode: the office's saved choice, or the photo (older saves without a choice, `v` < 2, were only the old animated default). */
 const modeOf = b => (b.v >= 2 && b.heroMode === 'animation' ? 'animation' : 'image');
 const MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);

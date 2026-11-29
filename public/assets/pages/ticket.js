@@ -78,7 +78,7 @@ let cdAt = 0;
 function walletTicket(t, s0, shared, started, done, statusText, bal) {
   const L = (CFG.locations || []).find(l => l.id === (t.loc || CFG.defaultLoc)) || (CFG.locations || [])[0] || { name: '', sessions: {} };
   const s = { ...s0, ...((L.sessions || {})[t.ses] || {}) }, park = String(L.name || '').replace(/ National Park$/, '') || 'Safari';
-  const photo = `/assets/gallery/${PARK_PHOTO[L.id] || '01'}-s.jpg`, logo = (CFG.branding && CFG.branding.logo) || '/icons/logo.png';
+  const photo = `/assets/gallery/${PARK_PHOTO[L.id] || '01'}-s.jpg`, logo = (CFG.branding && CFG.branding.logo) || '/icons/logo.png?v=2';
   const pick = to24(s.pickup), start = to24(String(s.time || '').split(' - ')[0]), end = to24(String(s.time || '').split(' - ')[1]);
   const from = shared ? (t.from || (t.pickup && t.pickup.me && t.pickup.me.hotel) || '') : (t.pmode === 'hotel' ? t.hotel : '');
   const where = from || (L.office ? `our office, ${L.office}` : 'our office');

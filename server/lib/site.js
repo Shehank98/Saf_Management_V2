@@ -17,7 +17,7 @@ const ce = (conf, key, vars, tag = 'span', cls = '') => `<${tag}${cls ? ` class=
 const bookUrl = (conf, l) => '/shared' + (l ? `?loc=${encodeURIComponent(l.id)}` : (seo.openParks(conf).length === 1 ? `?loc=${encodeURIComponent(seo.openParks(conf)[0].id)}` : ''));
 
 const JEEP = '<svg viewBox="0 0 40 24" width="26" height="16" aria-hidden="true"><path d="M2 14 L6 9 L11 8 L13 3 L33 3 L35 8 L39 9 L39 18 L1 18 Z" fill="currentColor"/><circle cx="10" cy="19" r="4" fill="currentColor"/><circle cx="31" cy="19" r="4" fill="currentColor"/></svg>';
-const logoHTML = conf => { const b = conf.branding || {}; return `<img class="sx-logoimg" src="${b.logoId ? `/brand/logo?v=${b.logoId}` : "/icons/logo.png"}" alt="">`; };
+const logoHTML = conf => { const b = conf.branding || {}; return `<img class="sx-logoimg" src="${b.logoId ? `/brand/logo?v=${b.logoId}` : "/icons/logo.png?v=2"}" alt="">`; };
 
 function header(conf, active) {
   const parks = seo.openParks(conf), brand = conf.business.name;
