@@ -49,22 +49,16 @@ $('#quick').onsubmit = e => {
 };
 
 /* ---------- parks ---------- */
-const ART = [['#f4c48a', '#e98a5c', '#7b5a3c', '#4e5a2c'], ['#bfe0e8', '#f2d49a', '#5f7a52', '#38502c'], ['#f7d9b4', '#d98a7a', '#6e5266', '#3f3a2c']];
-function parkArt(i) {
-  const [a, b, c, g] = ART[i % ART.length];
-  return `<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="pa${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-  <rect width="400" height="170" fill="url(#pa${i})"/><circle cx="300" cy="80" r="26" fill="#fff4d6" opacity=".9"/>
-  <path d="M0 120 C60 96 110 80 160 92 C200 100 220 70 260 72 C310 76 340 104 400 98 L400 170 L0 170Z" fill="${c}" opacity=".75"/>
-  <path d="M0 140 C80 126 160 134 240 128 C320 122 360 132 400 128 L400 170 L0 170Z" fill="${g}"/>
-  <g fill="${g}"><path d="M70 132 C71 116 70 104 72 94" stroke="${g}" stroke-width="3"/><ellipse cx="60" cy="92" rx="28" ry="6"/><ellipse cx="84" cy="88" rx="24" ry="6"/></g></svg>`;
-}
+/* a photo for each park (built in; parks without one get the next gallery photo) */
+const PARK_PHOTO = { yala: '02', udawalawe: '03', wilpattu: '05', minneriya: '01' }, SPARE = ['01', '09', '06', '11', '07'];
+const parkPhoto = (l, i) => `/assets/gallery/${PARK_PHOTO[l.id] || SPARE[i % SPARE.length]}-s.jpg`;
 function parks() {
   $('#parkGrid').innerHTML = LOCS.map((l, i) => {
-    const ss = sessAt(l);
-    return `<article class="pk rv ${i % 3 ? 'd' + (i % 3) : ''}"><div class="pkart">${parkArt(i)}<span class="tag">${ss.length} session${ss.length === 1 ? '' : 's'} a day</span></div>
-    <div class="pkbody"><h3><a href="/${encodeURIComponent(l.id)}-shared-safari/" style="color:inherit;text-decoration:none">${esc(l.name)}</a></h3><p class="tl">${esc(l.tagline || 'Open jeep game drives with an experienced driver.')}</p>
-    <div class="facts"><span>Free pickup ${l.radiusKm} km</span>${ss.map(([, s]) => `<span>${esc(s.short)} ${esc(s.time.split(' - ')[0])}</span>`).join('')}</div>
-    <div class="pkfoot"><div><span class="per">from</span><div class="price">${fmt(fromPrice(l))}</div><span class="per">per seat</span></div><a class="btn primary" href="/${encodeURIComponent(l.id)}-shared-safari/">Explore park</a></div></div></article>`;
+    const ss = sessAt(l), page = `/${encodeURIComponent(l.id)}-shared-safari/`, short = l.name.replace(/ National Park$/, '');
+    return `<article class="pk rv ${i % 3 ? 'd' + (i % 3) : ''}"><a class="pkart" href="${page}" tabindex="-1" aria-hidden="true"><img src="${parkPhoto(l, i)}" alt="" loading="lazy" decoding="async"><span class="tag">${ss.length} session${ss.length === 1 ? '' : 's'} a day</span></a>
+    <div class="pkbody"><div><h3><a href="${page}">${esc(l.name)}</a></h3><p class="tl">${esc(l.tagline || 'Open jeep game drives with an experienced driver.')}</p></div>
+    <dl class="pkdl">${l.office ? `<dt>Base</dt><dd>${esc(l.office.replace(/^.*,\s*/, ''))}</dd>` : ''}<dt>Pickup</dt><dd>Free within ${l.radiusKm} km</dd><dt>Sessions</dt><dd>${ss.map(([, s]) => esc(s.short)).join(' · ')}</dd></dl>
+    <div class="pkfoot"><div><span class="per">from</span> <span class="price">${fmt(fromPrice(l))}</span></div><a class="btn primary" href="/shared?loc=${encodeURIComponent(l.id)}">${short.length > 12 ? "Book now" : `Book ${esc(short)}`}</a></div></div></article>`;
   }).join('') || '<p class="muted" style="text-align:center">No parks are open for booking right now.</p>';
 }
 
@@ -81,6 +75,53 @@ function parks() {
   };
   paint();
   if (!reduceMotion()) setInterval(() => { n = n >= 6 ? 1 : n + 1; paint() }, 1600);
+})();
+
+/* ---------- banner: next departures (real jeeps filling up, then the next free sessions) ---------- */
+(async function departures() {
+  const qa = (sel, root) => [...root.querySelectorAll(sel)];
+  let list; try { list = (await GET('/api/next-departures')).items || [] } catch (e) { return }
+  if (!list.length) return;
+  const box = $('#dep'), stage = $('#depStage'), dots = $('#depDots'), prog = $('#depProg'), still = reduceMotion();
+  const JP = '<svg viewBox="0 0 40 24" width="30" height="18" aria-hidden="true"><path d="M2 14 L6 9 L11 8 L13 3 L33 3 L35 8 L39 9 L39 18 L1 18 Z" fill="currentColor"/><circle cx="10" cy="19" r="4" fill="#241a10"/><circle cx="31" cy="19" r="4" fill="#241a10"/></svg>';
+  const ME = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg>';
+  const day = s => { const t = D(0), n = D(1); return s === t ? 'Today' : s === n ? 'Tomorrow' : new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
+  const left = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? `${d}d ${h}h` : `${h}h ${String(m % 60).padStart(2, '0')}m` };
+  stage.innerHTML = list.map((t, i) => {
+    const free = t.seats - t.held, goal = Math.min(t.minSeats, t.seats), pct = s => Math.min(100, s / t.seats * 100);
+    const seats = Array.from({ length: t.seats }, (_, k) => k < t.held ? `<i class="t" style="--n:${k}" title="Booked">${ME}</i>` : `<i class="f" style="--n:${k}" title="Free seat"></i>`).join('');
+    const note = !t.held ? `<b>Be the first</b><br>${t.seats} seats free` : free === 1 ? `<b class="hot">Last seat!</b><br>${t.held} people going` : `<b class="${free <= 2 ? 'hot' : ''}">${free} seats left</b><br>${t.held} ${t.held === 1 ? 'person' : 'people'} going`;
+    return `<div class="dep-s" data-i="${i}" role="group" aria-label="${esc(t.park)}, ${esc(t.session)}, ${day(t.date)}">
+      <div class="dep-top"><div><span class="dep-park">${esc(t.park)}</span><span class="dep-when">${esc(t.session)} · ${day(t.date)} · pickup ${esc(t.pickup)}</span></div><div class="dep-cd"><small>Leaves in</small><b data-start="${t.start}">${left(t.start - Date.now())}</b></div></div>
+      <div class="dep-car"><div class="dep-seats">${seats}</div></div>
+      <div class="dep-road"><span class="goal${t.held >= goal ? ' done' : ''}" style="left:${pct(goal)}%">${t.held >= goal ? 'Safari is on ✓' : `Runs at ${goal}`}</span><span class="jp" data-to="${Math.max(4, pct(t.held))}">${JP}</span></div>
+      <div class="dep-foot"><span class="dep-left">${note}</span><a class="btn primary" href="${esc(t.url)}">${t.id ? 'Join' : 'Book'} · ${fmt(t.price)}</a></div></div>`;
+  }).join('');
+  dots.innerHTML = list.map((t, i) => `<button type="button" role="tab" aria-label="${esc(t.park)} ${esc(t.session)}"></button>`).join('');
+  box.hidden = false; observe();
+  const slides = qa('.dep-s', stage), dotb = qa('button', dots), T = 6000;
+  let cur = -1, timer = 0;
+  const show = i => {
+    i = (i + slides.length) % slides.length; if (i === cur) return;
+    slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.classList.toggle('out', k === cur); s.setAttribute('aria-hidden', k === i ? 'false' : 'true') });
+    dotb.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i) });
+    const s = slides[i];
+    // replay the seat and jeep animation each time the card comes in
+    qa('.dep-seats i', s).forEach(x => { x.style.animation = 'none'; void x.offsetWidth; x.style.animation = '' });
+    const jp = s.querySelector('.jp'); jp.style.transition = 'none'; jp.style.left = '0%'; void jp.offsetWidth; jp.style.transition = ''; requestAnimationFrame(() => jp.style.left = jp.dataset.to + '%');
+    cur = i; restart();
+  };
+  const restart = () => { clearTimeout(timer); prog.classList.remove('run'); if (still || slides.length < 2) return; void prog.offsetWidth; prog.style.setProperty('--t', T + 'ms'); prog.classList.add('run'); timer = setTimeout(() => show(cur + 1), T) };
+  const pause = () => { clearTimeout(timer); prog.classList.remove('run') };
+  dotb.forEach((b, k) => b.onclick = () => show(k));
+  box.addEventListener('mouseenter', pause); box.addEventListener('mouseleave', restart);
+  box.addEventListener('focusin', pause); box.addEventListener('focusout', restart);
+  let sx = null;
+  stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; pause() }, { passive: true });
+  stage.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1)); else restart() });
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : restart());
+  setInterval(() => qa('.dep-cd b', stage).forEach(b => b.textContent = left(+b.dataset.start - Date.now())), 30000);
+  show(0);
 })();
 
 function pick(id) { loc = id; $('#qLoc').value = id; fillSessions(); observe() }

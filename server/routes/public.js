@@ -228,6 +228,40 @@ r.get('/shared-trips', limits.poll, U.wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store').json({ days, price: s.seat, loc });
 }));
 
+/** Home banner "Next departures": jeeps other guests have already started filling, then (if fewer than 4)
+    the next sessions that can still be booked, shown as a new jeep. */
+r.get('/next-departures', limits.poll, U.wrap(async (req, res) => {
+  const conf = await settings.load(), now = Date.now(), today = U.todayStr(now);
+  const parks = conf.locList.map(id => conf.locations[id]).filter(l => l && l.active);
+  const item = (L, s, date, t) => ({
+    id: t ? t.id : null, loc: L.id, park: L.name.replace(/ National Park$/, ''), ses: s.id, session: s.short || s.name, date,
+    start: U.localDate(date, s.start).getTime(), pickup: s.pickup, seats: t ? t.seats : conf.shared.seats, held: t ? t.held : 0, minSeats: conf.shared.minSeats,
+    price: t ? +t.seat_price || s.seat : s.seat, url: t ? `/s/${t.id}` : `/shared?loc=${encodeURIComponent(L.id)}&ses=${encodeURIComponent(s.id)}&date=${date}`,
+  });
+  const rows = (await query(
+    `SELECT t.id, t.date, t.session_id, t.location_id, t.seats, t.seat_price,
+            COUNT(x.*) FILTER (WHERE x.status IN ('RESERVED','PAYMENT_PENDING','PAID'))::int AS held
+       FROM shared_trips t LEFT JOIN shared_seats x ON x.trip_id=t.id
+      WHERE t.date BETWEEN $1 AND $2 AND t.status IN ('OPEN','LINKS_SENT','CONFIRMED')
+      GROUP BY t.id ORDER BY t.date, t.created_at`, [today, U.addDays(today, 21)])).rows;
+  const out = [];
+  for (const t of rows) {
+    const L = conf.locations[t.location_id], s = L && L.sessions[t.session_id];
+    if (!L || !L.active || !s || !s.active || t.held < 1 || t.held >= t.seats || avail.dateBlocked(t.date, s, conf, now)) continue;
+    out.push(item(L, s, t.date, t)); if (out.length >= 4) break;
+  }
+  out.sort((a, b) => a.start - b.start);
+  // top up with sessions nobody has booked yet, one park at a time so every park shows up
+  for (let d = U.addDays(today, 1); out.length < 4 && d <= U.addDays(today, 14); d = U.addDays(d, 1)) {
+    for (const L of parks) {
+      if (out.length >= 4) break;
+      const s = Object.values(L.sessions).find(x => x.active && !avail.dateBlocked(d, x, conf, now) && !out.some(o => o.loc === L.id && o.date === d && o.ses === x.id));
+      if (s && !out.some(o => o.loc === L.id && !o.id)) out.push(item(L, s, d, null));
+    }
+  }
+  res.set('Cache-Control', 'no-store').json({ items: out });
+}));
+
 /** The guest tapped "Choose seats": find (or open) the jeep to book on. */
 r.post('/shared-trips/open', limits.booking, U.wrap(async (req, res) => {
   const date = String(req.body.date || ''), ses = String(req.body.ses || '');

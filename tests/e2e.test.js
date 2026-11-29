@@ -857,18 +857,29 @@ test('blog: drafts stay hidden, published posts get their own page and search da
   assert.equal((await fetch(base + '/blog/best-time-to-see-leopards/')).status, 404);
 });
 
-test('branding: logo and favicon uploads, hero picture mode needs a picture, fallbacks when nothing is uploaded', async () => {
+test('home banner next departures: jeeps already filling up come first, then bookable sessions', async () => {
+  const r = await fetch(base + '/api/next-departures'); assert.equal(r.status, 200);
+  const { items } = await r.json();
+  assert.ok(items.length >= 1 && items.length <= 4);
+  for (const i of items) { assert.ok(i.park && i.session && i.date && i.url && i.price > 0); assert.ok(i.held < i.seats); }
+  const firstNew = items.findIndex(i => !i.id); if (firstNew >= 0) assert.ok(items.slice(firstNew).every(i => !i.id), 'real jeeps are listed before new ones');
+});
+
+test('branding: logo and favicon uploads, home banner photo (built-in until one is uploaded) or animation, fallbacks when nothing is uploaded', async () => {
   assert.equal((await fetch(base + '/brand/logo', { redirect: 'manual' })).status, 302, 'built-in icon until a logo is uploaded');
   assert.equal((await upload('/api/admin/branding/logo', 'file', 'image/png')).status, 201);
   const logo = await fetch(base + '/brand/logo'); assert.equal(logo.status, 200); assert.equal(logo.headers.get('content-type'), 'image/png'); assert.match(logo.headers.get('content-security-policy'), /sandbox/);
   assert.equal((await fetch(base + '/brand/favicon.png')).status, 200, 'the logo is the favicon until a favicon is uploaded');
   assert.ok((await fetch(base + '/api/config.js').then(r => r.text())).includes('"logo":"/brand/logo?v='));
   assert.equal((await upload('/api/admin/branding/logo', 'file', 'application/pdf')).status, 400);
-  assert.equal((await admin('PUT', '/api/admin/branding', { heroMode: 'image' })).status, 400, 'no picture yet');
+  assert.match(await fetch(base + '/safari').then(r => r.text()), /\/assets\/gallery\/02\.jpg/, 'the built-in photo is the banner by default');
+  assert.equal((await admin('PUT', '/api/admin/branding', { heroMode: 'animation' })).status, 200);
+  assert.doesNotMatch(await fetch(base + '/safari').then(r => r.text()), /\.hero \.scene,/, 'animation mode shows the drawn scene');
   assert.equal((await upload('/api/admin/branding/hero')).status, 201);
   assert.equal((await admin('PUT', '/api/admin/branding', { heroMode: 'image', heroOverlay: 0.5 })).status, 200);
   assert.match(await fetch(base + '/safari').then(r => r.text()), /\/brand\/hero\?v=\d+/, 'the home page uses the picture instead of the animation');
-  assert.equal((await admin('DELETE', '/api/admin/branding/hero')).json.settings.heroMode, 'animation');
+  const del = (await admin('DELETE', '/api/admin/branding/hero')).json;
+  assert.equal(del.settings.heroMode, 'image'); assert.equal(del.heroImage, '/assets/gallery/02.jpg', 'back to the built-in photo');
   assert.equal((await admin('DELETE', '/api/admin/branding/logo')).status, 200);
   assert.equal((await fetch(base + '/brand/logo', { redirect: 'manual' })).status, 302);
 });

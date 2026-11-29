@@ -188,13 +188,28 @@ function blogPostPage(conf, post, related, ver) {
 }
 
 /* ================= Sections injected into the home page ================= */
+/** Home page packages: one wide card per package with a photo, what is included and its seat price at every park and session. */
 function homePackages(conf, data) {
-  const parks = seo.openParks(conf), pk = data.packages.filter(p => p.active);
-  const priced = pk.map(p => { const all = parks.flatMap(l => packagesSvc.forPark(data, conf, l).filter(x => x.id === p.id).map(x => ({ l, from: x.from }))); return { ...p, from: all.length ? Math.min(...all.map(a => a.from)) : null, parks: all }; }).filter(p => p.from != null || p.items.length);
+  const parks = seo.openParks(conf), order = Object.keys(conf.sessions || {});
+  const priced = data.packages.filter(p => p.active).map(p => {
+    const grid = parks.map(l => ({ l, rows: (packagesSvc.forPark(data, conf, l).find(x => x.id === p.id) || { rows: [] }).rows })).filter(g => g.rows.length);
+    return { ...p, grid };
+  }).filter(p => p.grid.length || p.items.length);
   if (!priced.length) return '';
-  return `<section class="sec" id="packages"><div class="wrap"><div class="sh rv"><span class="kicker" data-c="pkh.kicker">${esc(T(conf, 'pkh.kicker'))}</span><h2 data-c="pkh.h2">${esc(T(conf, 'pkh.h2'))}</h2><p data-c="pkh.sub">${esc(T(conf, 'pkh.sub'))}</p></div>
-  <div class="sx-grid sx-g2 sx-home">${priced.map(p => packageCard(conf, p, { link: p.parks.length ? `<div class="sx-parkprices">${p.parks.map(a => `<a href="${parkPath(a.l)}">${esc(a.l.name.replace(/ National Park$/, ''))} <b>${lkr(a.from)}</b></a>`).join('')}</div>` : '' })).join('')}</div>
-  <p style="text-align:center;margin-top:26px"><a class="btn primary" href="${PATHS.packages}" data-c="pkh.cta">${esc(T(conf, 'pkh.cta'))}</a></p></div></section>`;
+  const PHOTO = ['09', '11', '01', '06'];
+  const cards = priced.map((p, i) => {
+    const cols = order.filter(id => p.grid.some(g => g.rows.some(r => r.id === id)));
+    const colName = id => { const r = p.grid.flatMap(g => g.rows).find(x => x.id === id); return r ? r.short || r.name : id; };
+    const table = p.grid.length ? `<div class="hp-tbl" role="table" aria-label="${esc(p.name)} price per seat"><div class="hp-tr hp-th" role="row" style="--c:${cols.length}"><span role="columnheader">LKR / seat</span>${cols.map(id => `<span role="columnheader">${esc(colName(id))}</span>`).join('')}</div>
+      ${p.grid.map(g => `<a class="hp-tr" role="row" style="--c:${cols.length}" href="${parkPath(g.l)}"><span role="rowheader">${esc(g.l.name.replace(/ National Park$/, ''))}</span>${cols.map(id => { const r = g.rows.find(x => x.id === id); return `<b role="cell">${r ? Math.round(r.price).toLocaleString('en-US') : '–'}</b>`; }).join('')}</a>`).join('')}</div>` : '<p class="sx-muted">Prices coming soon.</p>';
+    const cta = p.base ? `<a class="btn primary" href="${bookUrl(conf)}">Book ${esc(p.name)}</a>` : `<a class="btn primary" target="_blank" rel="noopener" href="${waLink(conf, `Hi! I would like to know more about the ${p.name} safari.`)}">Ask about ${esc(p.name)}</a>`;
+    return `<article class="hp rv${p.base ? '' : ' dark'}"><img class="hp-img" src="/assets/gallery/${PHOTO[i % PHOTO.length]}-s.jpg" alt="" loading="lazy" decoding="async">
+    <div class="hp-body">${p.badge ? `<span class="hp-badge">${esc(p.badge)}</span>` : ''}<h3>${esc(p.name)}</h3>${p.tagline ? `<p class="hp-tag">${esc(p.tagline)}</p>` : ''}
+      ${p.items.length ? `<ul class="hp-ticks">${p.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="hp-tag">Details coming soon.</p>'}${cta}</div>${table}</article>`;
+  }).join('');
+  return `<section class="sec" id="packages"><div class="wrap"><div class="sh left hp-sh rv"><div><span class="kicker" data-c="pkh.kicker">${esc(T(conf, 'pkh.kicker'))}</span><h2 data-c="pkh.h2">${esc(T(conf, 'pkh.h2'))}</h2></div><p data-c="pkh.sub">${esc(T(conf, 'pkh.sub'))}</p></div>
+  <div class="hp-list">${cards}</div>
+  <p style="text-align:center;margin-top:26px"><a class="btn" href="${PATHS.packages}" data-c="pkh.cta">${esc(T(conf, 'pkh.cta'))}</a></p></div></section>`;
 }
 function homeAbout(conf) {
   return `<section class="sec alt" id="about"><div class="wrap"><div class="sx-aboutrow rv"><div><span class="kicker" data-c="abt.kicker">${esc(T(conf, 'abt.kicker'))}</span><h2 data-c="abt.h2">${esc(T(conf, 'abt.h2'))}</h2><p class="sx-lead" data-c="abt.p">${esc(T(conf, 'abt.p'))}</p><a class="btn primary" href="${PATHS.about}" data-c="abt.cta">${esc(T(conf, 'abt.cta'))}</a></div>
@@ -205,11 +220,13 @@ function homeBlog(conf, posts) {
   ${posts.length ? `<div class="sx-grid sx-g3 sx-home">${posts.slice(0, 3).map(postCard).join('')}</div>` : `<p class="sx-muted" style="text-align:center" data-c="blog.empty">${esc(T(conf, 'blog.empty'))}</p>`}
   <p style="text-align:center;margin-top:26px"><a class="btn" href="${PATHS.blog}" data-c="blogh.cta">${esc(T(conf, 'blogh.cta'))}</a></p></div></section>`;
 }
-/** Style that switches the home banner from the animated scene to the office's own picture. */
+/** Style that switches the home banner from the animated scene to a photo (the office's own, or the built-in one):
+    darker at the top for the menu and at the bottom for the booking bar, lighter in the middle so the photo shows. */
 function heroStyle(conf) {
   const b = require('../services/branding').forClient(conf);
   if (b.heroMode !== 'image') return '';
-  return `<style>.hero .scene,.hero .motes{display:none!important}.hero{background:linear-gradient(rgba(14,9,5,${b.heroOverlay}),rgba(14,9,5,${Math.min(0.9, b.heroOverlay + 0.18)})),url('${b.heroImage}') center/cover no-repeat!important}</style>`;
+  const o = b.heroOverlay, a = n => Math.min(0.92, Math.max(0, n)).toFixed(2);
+  return `<style>.hero .scene,.hero .motes{display:none!important}.hero{background:linear-gradient(180deg,rgba(14,9,5,${a(o + 0.15)}) 0%,rgba(14,9,5,${a(o * 0.45)}) 40%,rgba(14,9,5,${a(o + 0.35)}) 100%),url('${b.heroImage}') center 35%/cover no-repeat!important}</style>`;
 }
 
 module.exports = { parkSlug, parkPath, PATHS, parkPage, packagesPage, howPage, aboutPage, blogListPage, blogPostPage, homePackages, homeAbout, homeBlog, heroStyle, lkr, shell };
