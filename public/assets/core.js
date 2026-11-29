@@ -33,6 +33,7 @@ const ROUTES = {
   '05-checkout.html': '/book/checkout', '06-confirmation.html': '/book/done/{code}', 'ticket.html': '/t/{code}', 'my-booking.html': '/booking',
   'dashboard.html': '/admin', 'private.html': '/admin/bookings', 'shared.html': '/admin/shared', 'payments.html': '/admin/payments',
   'vendors.html': '/admin/partners', 'checkin.html': '/admin/check-in', 'settings.html': '/admin/settings', 'login.html': '/admin/login',
+  'packages.html': '/admin/packages', 'blog.html': '/admin/blog', 'content.html': '/admin/content',
 };
 function link(page, upd = {}, keep = true) {
   const q = new URLSearchParams(keep ? P : '');
