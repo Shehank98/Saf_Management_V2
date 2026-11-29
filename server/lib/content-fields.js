@@ -29,51 +29,6 @@ module.exports = [
   "def": "one seat at a time."
  },
  {
-  "key": "hero.lead",
-  "page": "home",
-  "group": "Top banner",
-  "label": "Intro, first sentence",
-  "long": true,
-  "tokens": "",
-  "def": "Join a small group in an open 4×4 safari jeep."
- },
- {
-  "key": "hero.lead2",
-  "page": "home",
-  "group": "Top banner",
-  "label": "Intro, rest (hidden on small phones)",
-  "long": true,
-  "tokens": "",
-  "def": "Pick your park and session, choose your exact seat, and get your QR e-ticket by email. Free hotel pickup near the park."
- },
- {
-  "key": "hero.chip1",
-  "page": "home",
-  "group": "Top banner",
-  "label": "Highlight 1",
-  "long": false,
-  "tokens": "",
-  "def": "Live seat map"
- },
- {
-  "key": "hero.chip2",
-  "page": "home",
-  "group": "Top banner",
-  "label": "Highlight 2",
-  "long": false,
-  "tokens": "",
-  "def": "Pay securely online"
- },
- {
-  "key": "hero.chip3",
-  "page": "home",
-  "group": "Top banner",
-  "label": "Highlight 3",
-  "long": false,
-  "tokens": "",
-  "def": "Full refund if the jeep doesn't run"
- },
- {
   "key": "finder.title",
   "page": "home",
   "group": "Search box",
