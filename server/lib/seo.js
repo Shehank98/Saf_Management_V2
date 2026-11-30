@@ -8,6 +8,16 @@ const esc = U.esc;
 const lkr = n => 'LKR ' + Math.round(n).toLocaleString('en-US');
 
 /** The parks that are open for booking. */
+/** Search snippets: Google shows about 60 characters of a title and 155-160 of a description. */
+const clip = (s, n = 158) => { s = String(s || '').replace(/\s+/g, ' ').trim(); if (s.length <= n) return s; const cut = s.slice(0, s.lastIndexOf(' ', n - 1)); return cut.replace(/[,.;:\s-]+$/, '') + '…'; };
+/** "Main title | Brand", dropping the brand when the whole would be too long for the search result. */
+const titled = (main, brand) => (brand && `${main} | ${brand}`.length <= 65 ? `${main} | ${brand}` : main);
+const shortPark = l => String(l.name || '').replace(/ National Park$/, '');
+/** A photo for each park (used for link previews on WhatsApp, Facebook, Google). */
+const PARK_PHOTO = { yala: '02', udawalawe: '03', wilpattu: '05', minneriya: '01' };
+const parkPhoto = l => `/assets/gallery/${PARK_PHOTO[l.id] || PARK_PHOTO[String(l.id).split('-')[0]] || '01'}.jpg`;
+/** The search description of a park page. */
+const parkDesc = (l, from, ses) => clip(`Shared jeep safari in ${l.name}${Number.isFinite(from) ? ` from ${lkr(from)} a seat` : ''}.${ses.length ? ' ' + ses.map(s => s.short).join(', ') + '.' : ''} Free hotel pickup within ${l.radiusKm} km, full refund if it doesn't run.`);
 const openParks = conf => conf.locList.map(id => conf.locations[id]).filter(l => l && l.active);
 
 /** The sessions of a park that guests can book, in the order Settings lists them. */
@@ -28,8 +38,8 @@ function faqFor(conf, l) {
 function parkSeo(conf, l, base) {
   const brand = conf.business.name || 'Safari', ses = parkSessions(l), from = fromPrice(l), url = `${base}/${l.id}-shared-safari/`;
   const minSeats = conf.shared.minSeats, hours = conf.shared.autoCancelH;
-  const title = `${l.name} Safari · Book a Shared Jeep Seat | ${brand}`;
-  const desc = `Book a seat on a shared jeep safari in ${l.name}.${ses.length ? ' ' + ses.map(s => s.short).join(', ') + ' sessions' : ''}${Number.isFinite(from) ? `, from ${lkr(from)} per seat` : ''}. Free hotel pickup within ${l.radiusKm} km. Full refund if the jeep does not run.`.slice(0, 300);
+  const title = titled(`Book a ${shortPark(l)} Safari Seat`, brand);
+  const desc = parkDesc(l, from, ses);
   const faq = faqFor(conf, l);
 
   const ld = [
@@ -42,7 +52,7 @@ function parkSeo(conf, l, base) {
   const head = `<meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${esc(base + parkPhoto(l))}"><meta property="og:site_name" content="${esc(brand)}"><meta name="twitter:card" content="summary_large_image">
 ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n')}`;
   const body = `<section class="seo" aria-labelledby="seoh">
   <h2 id="seoh" data-c="park.h2">${esc(content.text(conf, 'park.h2', { park: l.name, brand }))}</h2>
@@ -61,4 +71,4 @@ function sitemap(conf, base, posts = []) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, p, d]) => `  <url><loc>${esc(base + u)}</loc>${d ? `<lastmod>${new Date(d).toISOString().slice(0, 10)}</lastmod>` : ''}<priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`;
 }
 
-module.exports = { parkSeo, sitemap, openParks, faqFor, parkSessions, fromPrice, lkr };
+module.exports = { clip, titled, shortPark, parkPhoto, parkDesc, parkSeo, sitemap, openParks, faqFor, parkSessions, fromPrice, lkr };

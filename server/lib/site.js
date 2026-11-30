@@ -54,7 +54,8 @@ function shell(conf, o, ver) {
 <link rel="canonical" href="${esc(url)}">
 ${o.noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow, max-image-preview:large">'}
 <meta property="og:type" content="${o.ogType || 'website'}"><meta property="og:site_name" content="${esc(brand)}"><meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc || '')}"><meta property="og:url" content="${esc(url)}">
-${o.ogImage ? `<meta property="og:image" content="${esc(base + o.ogImage)}"><meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
+<meta property="og:locale" content="en_US"><meta property="og:image" content="${esc(base + (o.ogImage || '/assets/gallery/02.jpg'))}"><meta property="og:image:alt" content="${esc(o.title)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(o.desc || '')}">
 <meta name="theme-color" content="#c0682a">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="${icon}"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
@@ -93,8 +94,8 @@ function priceTable(conf, l, data) {
 function parkPage(conf, l, data, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name, pg = l.page || {}, ses = seo.parkSessions(l), from = seo.fromPrice(l), faq = seo.faqFor(conf, l);
   const vars = { park: l.name, brand, tagline: String(l.tagline || '').replace(/[.\s]+$/, '') };
-  const title = pg.seoTitle || `Shared Jeep Safari in ${l.name} | ${brand}`;
-  const desc = pg.seoDesc || `Book a seat on a shared jeep safari in ${l.name}.${ses.length ? ' ' + ses.map(s => s.short).join(', ') + ' sessions' : ''}${Number.isFinite(from) ? `, from ${lkr(from)} per seat` : ''}. Free hotel pickup within ${l.radiusKm} km. Full refund if the jeep does not run.`;
+  const title = pg.seoTitle || seo.titled(`${seo.shortPark(l)} Shared Jeep Safari`, brand);
+  const desc = pg.seoDesc || seo.parkDesc(l, from, ses);
   const path = parkPath(l), pk = packagesSvc.forPark(data, conf, l);
   const intro = pg.intro ? esc(pg.intro) : esc(String(l.tagline || `Join a small group in an open 4×4 jeep and look for wildlife in ${l.name}`).replace(/[.\s]+$/, '') + '.');
   const incl = [`A seat in an open 4×4 safari jeep (up to ${conf.shared.seats} guests)`, 'An experienced local safari driver', `Free pickup and drop-off at your hotel within ${l.radiusKm} km of the park base`, 'Choose your exact seat on a live seat map', 'QR e-ticket by email', 'Live pickup updates: see when your driver is on the way'];
@@ -121,7 +122,7 @@ function parkPage(conf, l, data, ver) {
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
     crumbLD(base, brand, [[l.name, path]]),
   ];
-  return shell(conf, { title, desc, path, active: 'park', body, ld }, ver);
+  return shell(conf, { title, desc, path, active: 'park', body, ld, ogImage: seo.parkPhoto(l) }, ver);
 }
 function finalCta(conf, hKey, pKey, href, btnKey, vars) {
   return `<section class="sx-final"><div class="sx-wrap"><h2 data-c="${hKey}">${esc(T(conf, hKey, vars))}</h2><p data-c="${pKey}">${esc(T(conf, pKey, vars))}</p><a class="sx-btn sx-light sx-big" href="${href}" data-c="${btnKey}">${esc(T(conf, btnKey))}</a></div></section>`;
@@ -130,12 +131,12 @@ function finalCta(conf, hKey, pKey, href, btnKey, vars) {
 /* ================= Packages page ================= */
 function packagesPage(conf, data, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name, parks = seo.openParks(conf), active = data.packages.filter(p => p.active);
-  const title = `Safari Packages: Budget & Premium Jeep Safaris | ${brand}`, desc = 'Compare Budget and Premium shared jeep safari packages for each national park in Sri Lanka. See prices per seat for every park and session.';
+  const title = seo.titled('Safari Packages: Budget & Premium', brand), desc = 'Compare Budget and Premium shared jeep safari packages for each national park in Sri Lanka. See prices per seat for every park and session.';
   const body = `<section class="sx-hero"><div class="sx-wrap">${crumbs(conf, [['Safari packages']])}<h1 data-c="pkg.h1">${esc(T(conf, 'pkg.h1'))}</h1><p class="sx-lead" data-c="pkg.intro">${esc(T(conf, 'pkg.intro'))}</p></div></section>
   <section class="sx-sec"><div class="sx-wrap"><div class="sx-grid sx-g2">${active.map(p => packageCard(conf, p)).join('')}</div></div></section>
   ${parks.map(l => `<section class="sx-sec sx-alt" id="${esc(l.id)}"><div class="sx-wrap"><div class="sx-rowhead"><h2>${esc(l.name)}</h2><a class="sx-btn sx-primary" href="${bookUrl(conf, l)}" data-c="pkg.cta">${esc(T(conf, 'pkg.cta'))}</a></div>${priceTable(conf, l, data) || '<p class="sx-muted">Prices are coming soon.</p>'}<p><a href="${parkPath(l)}">More about ${esc(l.name)} →</a></p></div></section>`).join('')}
   <section class="sx-sec"><div class="sx-wrap sx-narrow"><p class="sx-muted" data-c="pkg.note">${esc(T(conf, 'pkg.note'))}</p></div></section>`;
-  return shell(conf, { title, desc, path: PATHS.packages, active: 'packages', body, ld: [crumbLD(base, brand, [['Safari packages', PATHS.packages]])] }, ver);
+  return shell(conf, { title, desc, path: PATHS.packages, active: 'packages', ogImage: '/assets/gallery/09.jpg', body, ld: [crumbLD(base, brand, [['Safari packages', PATHS.packages]])] }, ver);
 }
 
 /* ================= How it works ================= */
@@ -143,7 +144,7 @@ function howPage(conf, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name, v = { minSeats: conf.shared.minSeats, payWindowH: conf.shared.payWindowH };
   const steps = [1, 2, 3, 4].map(i => [`how.s${i}t`, `how.s${i}p`]);
   const faq = [1, 2, 3, 4, 6, 7].map(i => [`faq.q${i}`, `faq.a${i}`]);
-  const title = `How Shared Safaris Work: Book a Seat in 4 Steps | ${brand}`, desc = 'Learn how to join a shared jeep safari in Sri Lanka: pick a park, session and date, choose your seat, pay and receive your QR e-ticket. See what happens if not enough people join.';
+  const title = seo.titled('How Shared Safaris Work', brand), desc = 'How to join a shared jeep safari in Sri Lanka: pick a park, session and date, choose your seat, pay, and get your QR e-ticket by email.';
   const body = `<section class="sx-hero"><div class="sx-wrap">${crumbs(conf, [['How it works']])}<h1 data-c="howp.h1">${esc(T(conf, 'howp.h1'))}</h1><p class="sx-lead" data-c="howp.intro">${esc(T(conf, 'howp.intro'))}</p><div class="sx-cta"><a class="sx-btn sx-primary sx-big" href="${bookUrl(conf)}" data-c="howp.cta">${esc(T(conf, 'howp.cta'))}</a></div></div></section>
   <section class="sx-sec"><div class="sx-wrap sx-narrow"><ol class="sx-steps">${steps.map(([t, p], i) => `<li><span class="sx-n">${i + 1}</span><div>${ce(conf, t, v, 'h3')}${ce(conf, p, v, 'p')}</div></li>`).join('')}</ol></div></section>
   <section class="sx-sec sx-alt"><div class="sx-wrap sx-narrow"><h2 data-c="howp.alone.h2">${esc(T(conf, 'howp.alone.h2'))}</h2><p data-c="howp.alone.p">${esc(T(conf, 'howp.alone.p', v))}</p></div></section>
@@ -151,18 +152,18 @@ function howPage(conf, ver) {
   ${finalCta(conf, 'final.h2', 'final.p', bookUrl(conf), 'howp.cta')}`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'HowTo', name: 'How to join a shared jeep safari', step: steps.map(([t, p]) => ({ '@type': 'HowToStep', name: T(conf, t, v), text: T(conf, p, v) })) },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: T(conf, q), acceptedAnswer: { '@type': 'Answer', text: T(conf, a, v) } })) }, crumbLD(base, brand, [['How it works', PATHS.how]])];
-  return shell(conf, { title, desc, path: PATHS.how, active: 'how', body, ld }, ver);
+  return shell(conf, { title, desc, path: PATHS.how, active: 'how', ogImage: '/assets/gallery/06.jpg', body, ld }, ver);
 }
 
 /* ================= About us ================= */
 function aboutPage(conf, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name;
-  const title = `About Us: Our Safari Team & Experience | ${brand}`, desc = `Meet the team behind ${brand}. We run shared jeep safaris in Sri Lanka's national parks with local drivers, small groups and clear refunds.`;
+  const title = seo.titled('About Us: Our Safari Team', brand), desc = `Meet the team behind ${brand}. We run shared jeep safaris in Sri Lanka's national parks with local drivers, small groups and clear refunds.`;
   const body = `<section class="sx-hero"><div class="sx-wrap">${crumbs(conf, [['About us']])}<h1 data-c="about.h1">${esc(T(conf, 'about.h1'))}</h1><p class="sx-lead" data-c="about.intro">${esc(T(conf, 'about.intro'))}</p></div></section>
   <section class="sx-sec"><div class="sx-wrap sx-narrow"><h2 data-c="about.story.h2">${esc(T(conf, 'about.story.h2'))}</h2><p data-c="about.story.p1">${esc(T(conf, 'about.story.p1'))}</p><p data-c="about.story.p2">${esc(T(conf, 'about.story.p2'))}</p></div></section>
   <section class="sx-sec sx-alt"><div class="sx-wrap"><h2 data-c="about.why.h2">${esc(T(conf, 'about.why.h2'))}</h2><div class="sx-grid sx-g3">${[1, 2, 3].map(i => `<article class="sx-card">${ce(conf, `about.why${i}.t`, null, 'h3')}${ce(conf, `about.why${i}.p`, null, 'p')}</article>`).join('')}</div></div></section>
   <section class="sx-final"><div class="sx-wrap"><h2 data-c="about.cta.h2">${esc(T(conf, 'about.cta.h2'))}</h2><a class="sx-btn sx-light sx-big" href="${bookUrl(conf)}" data-c="about.cta.btn">${esc(T(conf, 'about.cta.btn'))}</a></div></section>`;
-  return shell(conf, { title, desc, path: PATHS.about, active: 'about', body, ld: [{ '@context': 'https://schema.org', '@type': 'AboutPage', name: `About ${brand}`, url: base + PATHS.about }, crumbLD(base, brand, [['About us', PATHS.about]])] }, ver);
+  return shell(conf, { title, desc, path: PATHS.about, active: 'about', ogImage: '/assets/gallery/01.jpg', body, ld: [{ '@context': 'https://schema.org', '@type': 'AboutPage', name: `About ${brand}`, url: base + PATHS.about }, crumbLD(base, brand, [['About us', PATHS.about]])] }, ver);
 }
 
 /* ================= Blog ================= */
@@ -170,21 +171,24 @@ const dateFmt = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', m
 const postCard = p => `<article class="sx-card sx-post"><a class="sx-pcover" href="/blog/${esc(p.slug)}/" tabindex="-1" aria-hidden="true">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy">` : '<span class="sx-pph"></span>'}</a><div class="sx-pbody">${p.category ? `<span class="sx-cat">${esc(p.category)}</span>` : ''}<h3><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></h3><p class="sx-muted">${esc(p.excerpt)}</p><span class="sx-small sx-muted">${dateFmt(p.publishedAt)}</span></div></article>`;
 function blogListPage(conf, posts, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name;
-  const title = `Safari Blog: Wildlife Guides & Safari Information | ${brand}`, desc = "Wildlife guides, park tips and safari information for Sri Lanka's national parks.";
+  const title = seo.titled('Safari Blog: Wildlife Guides', brand), desc = "Wildlife guides, park tips and safari information for Sri Lanka's national parks.";
   const body = `<section class="sx-hero"><div class="sx-wrap">${crumbs(conf, [['Blog']])}<h1 data-c="blog.h1">${esc(T(conf, 'blog.h1'))}</h1><p class="sx-lead" data-c="blog.intro">${esc(T(conf, 'blog.intro'))}</p></div></section>
   <section class="sx-sec"><div class="sx-wrap">${posts.length ? `<div class="sx-grid sx-g3">${posts.map(postCard).join('')}</div>` : `<p class="sx-muted" data-c="blog.empty">${esc(T(conf, 'blog.empty'))}</p>`}</div></section>`;
-  return shell(conf, { title, desc, path: PATHS.blog, active: 'blog', body, ld: [{ '@context': 'https://schema.org', '@type': 'Blog', name: `${brand} blog`, url: base + PATHS.blog }, crumbLD(base, brand, [['Blog', PATHS.blog]])] }, ver);
+  return shell(conf, { title, desc, path: PATHS.blog, active: 'blog', ogImage: '/assets/gallery/05.jpg', body, ld: [{ '@context': 'https://schema.org', '@type': 'Blog', name: `${brand} blog`, url: base + PATHS.blog }, crumbLD(base, brand, [['Blog', PATHS.blog]])] }, ver);
 }
 function blogPostPage(conf, post, related, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name, path = `/blog/${post.slug}/`;
-  const title = post.seoTitle || `${post.title} | ${brand}`, desc = post.seoDesc || post.excerpt || post.title;
+  const title = post.seoTitle || seo.titled(post.title, brand);
+  let desc = post.seoDesc || post.excerpt || '';
+  // a short or missing summary: use the start of the post itself
+  if (desc.length < 70) desc = seo.clip(String(post.html || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ')) || post.title;
   const body = `<article class="sx-hero sx-postpage"><div class="sx-wrap sx-narrow">${crumbs(conf, [['Blog', PATHS.blog], [post.title]])}${post.category ? `<span class="sx-kicker">${esc(post.category)}</span>` : ''}<h1>${esc(post.title)}</h1>
     <p class="sx-muted sx-small">${dateFmt(post.publishedAt)}${post.author ? ' · ' + esc(post.author) : ''}</p>${post.cover ? `<img class="sx-cover" src="${esc(post.cover)}" alt="${esc(post.title)}">` : ''}</div>
     <div class="sx-wrap sx-narrow sx-prose">${post.html}</div></article>
   ${related.length ? `<section class="sx-sec sx-alt"><div class="sx-wrap"><h2>More from the blog</h2><div class="sx-grid sx-g3">${related.map(postCard).join('')}</div></div></section>` : ''}
   ${finalCta(conf, 'final.h2', 'final.p', bookUrl(conf), 'final.cta1')}`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: desc, datePublished: post.publishedAt, dateModified: post.updatedAt || post.publishedAt, author: { '@type': 'Organization', name: post.author || brand }, publisher: { '@type': 'Organization', name: brand }, mainEntityOfPage: base + path, ...(post.cover ? { image: base + post.cover } : {}) }, crumbLD(base, brand, [['Blog', PATHS.blog], [post.title, path]])];
-  return shell(conf, { title, desc, path, active: 'blog', body, ld, ogType: 'article', ogImage: post.cover }, ver);
+  return shell(conf, { title, desc, path, active: 'blog', body, ld, ogType: 'article', ogImage: post.cover || '/assets/gallery/05.jpg' }, ver);
 }
 
 /* ================= Sections injected into the home page ================= */
@@ -229,4 +233,27 @@ function heroStyle(conf) {
   return `<style>.hero .scene,.hero .motes{display:none!important}.hero{background:linear-gradient(180deg,rgba(14,9,5,${a(o + 0.15)}) 0%,rgba(14,9,5,${a(o * 0.45)}) 40%,rgba(14,9,5,${a(o + 0.35)}) 100%),url('${b.heroImage}') center 35%/cover no-repeat!important}</style>`;
 }
 
-module.exports = { parkSlug, parkPath, PATHS, parkPage, packagesPage, howPage, aboutPage, blogListPage, blogPostPage, homePackages, homeAbout, homeBlog, heroStyle, lkr, shell };
+/** Home page <head>: search title and description, canonical address, link preview and structured data about the business. */
+function homeHead(conf) {
+  const base = require('./settings').baseUrl(conf), brand = conf.business.name, b = conf.business, parks = seo.openParks(conf);
+  const from = Math.min(...parks.map(seo.fromPrice).filter(Number.isFinite), Infinity);
+  const names = parks.map(seo.shortPark), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names.slice(-1) : names[0] || 'Sri Lanka';
+  const title = seo.titled('Shared Safari Tours in Sri Lanka', brand);
+  const desc = seo.clip(`Join a shared jeep safari in ${list}${Number.isFinite(from) ? ` from ${lkr(from)} a seat` : ''}. Free hotel pickup, choose your seat, QR e-ticket, full refund if it doesn't run.`);
+  const brandImg = require('../services/branding').forClient(conf);
+  const img = base + (brandImg.heroImage || '/assets/gallery/02.jpg').replace(/\?.*$/, ''), logo = base + String(brandImg.logo || '/icons/logo.png').replace(/\?.*$/, '');
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'TravelAgency', name: brand, url: base + '/', logo, image: img, description: desc, priceRange: Number.isFinite(from) ? `From ${lkr(from)} per seat` : undefined,
+      ...(b.phone ? { telephone: b.phone } : {}), ...(b.email ? { email: b.email } : {}), ...(b.office ? { address: { '@type': 'PostalAddress', streetAddress: b.office, addressCountry: 'LK' } } : { address: { '@type': 'PostalAddress', addressCountry: 'LK' } }),
+      areaServed: parks.map(l => ({ '@type': 'Place', name: l.name })) },
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: brand, url: base + '/' },
+    { '@context': 'https://schema.org', '@type': 'ItemList', name: 'Shared jeep safaris by park', itemListElement: parks.map((l, i) => ({ '@type': 'ListItem', position: i + 1, name: `${l.name} shared jeep safari`, url: base + parkPath(l) })) },
+  ];
+  return { title, desc, head: `<link rel="canonical" href="${esc(base + '/')}">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(brand)}"><meta property="og:locale" content="en_US"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(base + '/')}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:alt" content="${esc(brand)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}">
+${ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}` };
+}
+
+module.exports = { homeHead, parkSlug, parkPath, PATHS, parkPage, packagesPage, howPage, aboutPage, blogListPage, blogPostPage, homePackages, homeAbout, homeBlog, heroStyle, lkr, shell };

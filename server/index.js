@@ -102,7 +102,10 @@ const siteLib = require('./lib/site'), packagesSvc = require('./services/package
 /** The home page: the banner (animated or the office's picture) and the packages, about and blog sections are filled in on the server. */
 const homePage = U.wrap(async (req, res) => {
   const conf = await settings.load();
+  const sh = siteLib.homeHead(conf);
   const html = renderPage('shared/landing.html')
+    .replace(/<title>[^<]*<\/title>/, `<title>${U.esc(sh.title)}</title>`).replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${U.esc(sh.desc)}">`)
+    .replace('<!--SEO_HOME-->', sh.head).replace('content="Safari">', `content="${U.esc(conf.business.name || 'Safari')}">`)
     .replace('<!--HERO_STYLE-->', siteLib.heroStyle(conf)).replace('<!--PACKAGES_SECTION-->', siteLib.homePackages(conf, await packagesSvc.load()))
     .replace('<!--ABOUT_SECTION-->', siteLib.homeAbout(conf)).replace('<!--BLOG_SECTION-->', siteLib.homeBlog(conf, await blogSvc.listPublic({ limit: 3 })));
   res.set('Cache-Control', 'no-cache').type('html').send(html);
@@ -135,7 +138,7 @@ app.get('/shared', U.wrap(async (req, res) => {
     html = html.replace(/<title>[^<]*<\/title>/, `<title>${U.esc(x.title)}</title>`).replace('<!--SEO_HEAD-->', x.head).replace('<!--SEO_BODY-->', x.body)
       .replace('<!--LOCKED_ATTR-->', ' hidden').replace('<!--PARKLINE_ATTR-->', '').replace('<!--PARKLINE-->', U.esc(park.name));
   } else {
-    html = html.replace('<!--SEO_HEAD-->', `<meta name="description" content="Choose a safari date and book your seat on a shared jeep.">`).replace('<!--SEO_BODY-->', '')
+    html = html.replace(/<title>[^<]*<\/title>/, `<title>${U.esc(seo.titled('Choose your safari date', conf.business.name))}</title>`).replace('<!--SEO_HEAD-->', `<meta name="description" content="Choose a safari date and book your seat on a shared jeep."><meta name="robots" content="noindex, follow"><link rel="canonical" href="${U.esc(settings.baseUrl(conf) + '/')}">`).replace('<!--SEO_BODY-->', '')
       .replace('<!--LOCKED_ATTR-->', '').replace('<!--PARKLINE_ATTR-->', ' hidden').replace('<!--PARKLINE-->', '');
   }
   res.set('Cache-Control', 'no-cache').type('html').send(html);

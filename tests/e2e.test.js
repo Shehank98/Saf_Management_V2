@@ -752,7 +752,7 @@ test('park pages: each park has its own date page with its own title and search 
   const page = async q => { const r = await fetch(base + '/shared' + q, { redirect: 'manual' }); return { status: r.status, loc: r.headers.get('location'), html: await r.text() } };
   const y = await page('?loc=yala');
   assert.equal(y.status, 200);
-  assert.match(y.html, /<title>[^<]*Yala National Park[^<]*<\/title>/);
+  assert.match(y.html, /<title>[^<]*Yala[^<]*<\/title>/);
   assert.match(y.html, /rel="canonical" href="[^"]*\/yala-shared-safari\/"/);
   assert.match(y.html, /application\/ld\+json/); assert.match(y.html, /FAQPage/);
   assert.match(y.html, /<div id="locWrap" class="bk-loc fade" hidden>/, 'no park switch on a park page');
@@ -906,4 +906,20 @@ test('security: headers, private data never cached, unknown payment gateway refu
   assert.equal((await fetch(base + '/api/payments/webhook/nope', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 404);
   const cross = await fetch(base + '/api/admin/logout', { method: 'POST', headers: { origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{}' });
   assert.equal(cross.status, 403, 'cross-site posts are blocked');
+});
+
+test('seo: every public page has a short title, a description, a canonical address, a preview image and structured data', async () => {
+  for (const p of ['/safari', '/yala-shared-safari/', '/safari-packages/', '/how-shared-safaris-work/', '/about-us/', '/blog/']) {
+    const h = await fetch(base + p).then(r => r.text());
+    const title = (h.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
+    assert.ok(title.length > 10 && title.length <= 65, `${p} title "${title}"`);
+    const desc = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+    assert.ok(desc.length >= 50 && desc.length <= 170, `${p} description length ${desc.length}`);
+    assert.match(h, /<link rel="canonical" href="[^"]+"/, p + ' canonical');
+    assert.match(h, /property="og:image" content="[^"]+"/, p + ' preview image');
+    assert.match(h, /application\/ld\+json/, p + ' structured data');
+  }
+  const home = await fetch(base + '/safari').then(r => r.text());
+  assert.match(home, /"@type":"TravelAgency"/); assert.match(home, /<title>Shared Safari Tours in Sri Lanka/);
+  assert.match(await fetch(base + '/shared').then(r => r.text()), /noindex/, 'the booking tool is not a search page');
 });
