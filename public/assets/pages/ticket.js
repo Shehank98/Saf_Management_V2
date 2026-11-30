@@ -5,42 +5,71 @@ let lastSig = '', TK = null;
 
 /* ---------- Download as a JPG picture of the ticket ---------- */
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath() }
-function drawTicket() {
-  const { rows, statusText, s } = TK, W = 900, pad = 56, rowsN = Math.ceil(rows.length / 2);
-  const H = 250 + rowsN * 104 + 60 + 560 + 120;
+const loadImg = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src });
+/** Text that fits the width: shrinks the font first, then cuts with an ellipsis. */
+function fitText(c, t, maxW, size, weight, family, min = 18) {
+  t = String(t || '');
+  for (let sz = size; sz >= min; sz -= 2) { c.font = `${weight} ${sz}px ${family}`; if (c.measureText(t).width <= maxW) return t }
+  while (t.length > 3 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+/* The picture is the same wallet card as the page: park photo, green card with the details, QR strip. */
+async function drawTicket() {
+  const k = TK.card, W = 900, M = 40, CW = W - 2 * M, PH = 330, R = 40;
+  const [photo, logo] = await Promise.all([loadImg(k.photo), loadImg(k.logo)]);
+  const narrow = k.fields.filter(f => !f[2]), wide = k.fields.filter(f => f[2]);
+  const FH = 70 + Math.ceil(narrow.length / 3) * 96 + wide.length * 96;
+  const QH = 590, H = M + PH + FH + QH + 110;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   c.fillStyle = '#fbf6ea'; c.fillRect(0, 0, W, H);
-  c.save(); c.shadowColor = 'rgba(60,40,20,.18)'; c.shadowBlur = 30; c.shadowOffsetY = 8; roundRect(c, 30, 30, W - 60, H - 60, 36); c.fillStyle = '#fffdf7'; c.fill(); c.restore();
-  c.save(); roundRect(c, 30, 30, W - 60, H - 60, 36); c.clip();
-  const g = c.createLinearGradient(0, 30, W, 250); g.addColorStop(0, '#f7c77e'); g.addColorStop(1, '#ee8f55'); c.fillStyle = g; c.fillRect(30, 30, W - 60, 190);
-  c.fillStyle = 'rgba(255,240,190,.7)'; c.beginPath(); c.arc(W - 120, 70, 90, 0, 7); c.fill();
-  c.fillStyle = '#2b160a'; c.font = '800 22px Arial, Helvetica, sans-serif'; c.fillText('SAFARI E-TICKET', pad + 14, 105);
-  c.font = '700 54px Georgia, serif'; c.fillText(BRAND.length > 22 ? BRAND.slice(0, 22) + '…' : BRAND, pad + 14, 175);
+  // card shadow + clip
+  c.save(); c.shadowColor = 'rgba(30,45,20,.35)'; c.shadowBlur = 40; c.shadowOffsetY = 14; roundRect(c, M, M, CW, PH + FH + QH, R); c.fillStyle = '#2a3d1e'; c.fill(); c.restore();
+  c.save(); roundRect(c, M, M, CW, PH + FH + QH, R); c.clip();
+  // green body
+  const g = c.createLinearGradient(0, M + PH, 0, M + PH + FH); g.addColorStop(0, '#3f5a2e'); g.addColorStop(1, '#2a3d1e'); c.fillStyle = g; c.fillRect(M, M + PH, CW, FH);
+  // photo header (cover)
+  c.save(); c.beginPath(); c.rect(M, M, CW, PH); c.clip();
+  if (photo) { const s = Math.max(CW / photo.width, PH / photo.height), w = photo.width * s, h = photo.height * s; c.drawImage(photo, M + (CW - w) / 2, M + (PH - h) / 2, w, h) } else { c.fillStyle = '#7a4a2a'; c.fillRect(M, M, CW, PH) }
   c.restore();
-  let y = 250;
-  rows.forEach(([k, v], i) => {
-    const x = pad + 14 + (i % 2) * ((W - 2 * pad - 28) / 2), yy = y + Math.floor(i / 2) * 104 + 34;
-    c.fillStyle = '#6f604f'; c.font = '600 22px Arial, Helvetica, sans-serif'; c.fillText(k, x, yy);
-    c.fillStyle = '#2b2118'; c.font = '700 30px Arial, Helvetica, sans-serif';
-    let t = String(v).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'); const max = (W - 2 * pad - 28) / 2 - 20;
-    while (c.measureText(t).width > max && t.length > 4) t = t.slice(0, -2); if (t !== String(v).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')) t += '…';
-    c.fillText(t, x, yy + 40);
-  });
-  y += rowsN * 104 + 36;
-  c.strokeStyle = '#d9c9a8'; c.lineWidth = 3; c.setLineDash([14, 12]); c.beginPath(); c.moveTo(pad, y); c.lineTo(W - pad, y); c.stroke(); c.setLineDash([]);
-  c.fillStyle = '#fbf6ea'; c.beginPath(); c.arc(30, y, 24, 0, 7); c.arc(W - 30, y, 24, 0, 7); c.fill();
-  // QR code
-  const q = qrcode(0, 'M'); q.addData(ticketUrl()); q.make(); const n = q.getModuleCount(), qs = 440, cell = Math.floor(qs / (n + 4)), qw = cell * (n + 4), qx = (W - qw) / 2, qy = y + 50;
-  c.fillStyle = '#fff'; roundRect(c, qx - 14, qy - 14, qw + 28, qw + 28, 22); c.fill(); c.strokeStyle = '#e3d4b6'; c.lineWidth = 2; c.setLineDash([]); c.stroke();
-  c.fillStyle = '#2b1a0e'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(qx + (k + 2) * cell, qy + (r + 2) * cell, cell, cell);
-  c.fillStyle = '#2b2118'; c.textAlign = 'center'; c.font = '800 44px "Courier New", monospace'; c.fillText(code, W / 2, qy + qw + 78);
-  c.font = '700 26px Arial, Helvetica, sans-serif'; c.fillStyle = '#3a6f34'; c.fillText(statusText, W / 2, qy + qw + 128);
-  c.font = '500 21px Arial, Helvetica, sans-serif'; c.fillStyle = '#6f604f'; c.fillText(`Show this QR to your driver. Be ready by ${s.pickup}.`, W / 2, qy + qw + 168);
+  const sh = c.createLinearGradient(0, M, 0, M + PH); sh.addColorStop(0, 'rgba(14,9,5,.6)'); sh.addColorStop(.42, 'rgba(14,9,5,.08)'); sh.addColorStop(1, 'rgba(30,45,20,.95)'); c.fillStyle = sh; c.fillRect(M, M, CW, PH);
+  // top row: logo, brand, date
+  const lx = M + 30, ly = M + 26, ls = 64;
+  c.save(); c.beginPath(); c.arc(lx + ls / 2, ly + ls / 2, ls / 2 + 3, 0, 7); c.fillStyle = '#f3e8d0'; c.fill(); c.beginPath(); c.arc(lx + ls / 2, ly + ls / 2, ls / 2, 0, 7); c.clip(); c.fillStyle = '#fbf6ea'; c.fillRect(lx, ly, ls, ls); if (logo) c.drawImage(logo, lx, ly, ls, ls); c.restore();
+  c.fillStyle = '#fff8ee'; c.textBaseline = 'middle';
+  c.textAlign = 'right'; c.font = '700 26px Arial, Helvetica, sans-serif'; c.fillText(k.date, M + CW - 30, ly + ls / 2);
+  c.textAlign = 'left'; c.fillText(fitText(c, BRAND, CW - 300, 26, 700, 'Georgia, serif'), lx + ls + 16, ly + ls / 2);
+  // status chip + title
+  c.textBaseline = 'alphabetic';
+  c.font = '800 22px Arial, Helvetica, sans-serif'; const st = k.status, sw = c.measureText(st).width + 36;
+  roundRect(c, M + 30, M + PH - 150, sw, 44, 22); c.fillStyle = k.used ? '#6f604f' : k.live ? '#2f6a8a' : '#3a6f34'; c.fill();
+  c.fillStyle = '#fff'; c.fillText(st, M + 48, M + PH - 120);
+  c.fillStyle = '#fff8ee'; c.fillText(fitText(c, `${k.park} · ${k.session}`, CW - 60, 58, 700, 'Georgia, serif', 34), M + 30, M + PH - 40);
+  // details grid
+  let y = M + PH + 50; const colW = (CW - 60) / 3;
+  const field = (lab, val, x, yy, w) => { c.fillStyle = '#b9cc9a'; c.font = '700 19px Arial, Helvetica, sans-serif'; c.fillText(lab.toUpperCase(), x, yy); c.fillStyle = '#f3f7e6'; c.fillText(fitText(c, val, w - 16, 32, 700, 'Arial, Helvetica, sans-serif'), x, yy + 42) };
+  narrow.forEach((f, i) => field(f[0], f[1], M + 30 + (i % 3) * colW, y + Math.floor(i / 3) * 96, colW));
+  y += Math.ceil(narrow.length / 3) * 96;
+  wide.forEach((f, i) => field(f[0], f[1], M + 30, y + i * 96, CW - 60));
+  // QR strip
+  const qy0 = M + PH + FH; c.fillStyle = '#f3f7e6'; c.fillRect(M, qy0, CW, QH);
+  const q = qrcode(0, 'M'); q.addData(ticketUrl()); q.make(); const n = q.getModuleCount(), cell = Math.floor(400 / (n + 4)), qw = cell * (n + 4), qx = (W - qw) / 2, qy = qy0 + 44;
+  c.save(); c.shadowColor = 'rgba(40,60,20,.18)'; c.shadowBlur = 18; roundRect(c, qx - 18, qy - 18, qw + 36, qw + 36, 26); c.fillStyle = '#fff'; c.fill(); c.restore();
+  c.fillStyle = '#1d150c'; for (let r = 0; r < n; r++) for (let kk = 0; kk < n; kk++) if (q.isDark(r, kk)) c.fillRect(qx + (kk + 2) * cell, qy + (r + 2) * cell, cell, cell);
+  c.textAlign = 'center'; c.fillStyle = '#2b2118'; c.font = '800 44px "Courier New", monospace'; c.fillText(code, W / 2, qy + qw + 86);
+  c.fillStyle = '#5b6b3a'; c.font = '600 23px Arial, Helvetica, sans-serif'; c.fillText(fitText(c, k.hint, CW - 80, 23, 600, 'Arial, Helvetica, sans-serif'), W / 2, qy + qw + 130);
+  c.restore();
+  // footer under the card
+  c.textAlign = 'center'; c.fillStyle = '#6f604f';
+  if (k.ready) c.fillText(fitText(c, k.ready, W - 80, 22, 600, 'Arial, Helvetica, sans-serif'), W / 2, H - 60);
+  c.font = '500 19px Arial, Helvetica, sans-serif'; c.fillText('Keep this picture on your phone. It works without signal in the park.', W / 2, H - 28);
   return cv;
 }
-function downloadJpg() {
-  const cv = drawTicket();
-  cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `ticket-${code}.jpg`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Ticket saved as a picture') }, 'image/jpeg', .93);
+async function downloadJpg() {
+  const btn = $('#dl');
+  await busy(btn, async () => {
+    const cv = await drawTicket();
+    await new Promise(done => cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `ticket-${code}.jpg`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Ticket saved as a picture'); done() }, 'image/jpeg', .93));
+  });
 }
 
 /* ---------- Page ---------- */
@@ -84,10 +113,12 @@ function walletTicket(t, s0, shared, started, done, statusText, bal) {
   const where = from || (L.office ? `our office, ${L.office}` : 'our office');
   cdAt = !started && !done && pick != null ? new Date(`${t.date}T${String(Math.floor(pick / 60)).padStart(2, '0')}:${String(pick % 60).padStart(2, '0')}:00+05:30`).getTime() : 0;
   const tag = done ? '<span class="wt-st used">Used · completed</span>' : started ? `<span class="wt-st live">Trip started ${esc(t.startedAt || '')}</span>` : `<span class="wt-st">✓ ${esc(statusText.replace(/^Valid · /, 'Valid · '))}</span>`;
-  const f = (k, v, wide) => `<div class="${wide ? 'wide' : ''}"><span class="wt-k">${k}</span><b>${esc(v)}</b></div>`;
+  const raw = [];
+  const f = (k, v, wide) => { raw.push([k, String(v == null ? '' : v), !!wide]); return `<div class="${wide ? 'wide' : ''}"><span class="wt-k">${k}</span><b>${esc(v)}</b></div>` };
   const fields = shared
     ? [f('Pickup', s.pickup), f('Seat' + (t.seats.length > 1 ? 's' : ''), t.seats.join(', ')), f('Safari starts', start != null ? fmt12m(start) : (s.short || '')), f('Passenger', t.name, 1), f('Pickup from', from || 'Our office', 1)]
     : [f('Pickup', s.pickup), f('Group', `${ppl(t.guests)}`), f('Jeeps', String(t.jeeps)), f('Lead guest', t.name, 1), f('Pickup from', t.pmode === 'hotel' ? t.hotel : 'Our office', 1)];
+  if (TK) TK.card = { photo, logo, park, session: s.short || 'Safari', date: shortDate(t.date), status: done ? 'Used · completed' : started ? `Trip started ${t.startedAt || ''}` : '✓ ' + statusText, live: started && !done, used: done, fields: raw, hint: `${bal > 0 ? 'Pay ' + fmt(bal) + ' at pickup · ' : ''}Show this QR to your driver`, ready: pick != null ? `Be ready by ${fmt12m(pick - 15)} at ${where}` : '' };
   const plan = [['Day before', 'We email your driver\'s name and jeep number.'],
     pick != null ? [fmt12m(pick - 15), `Be ready at ${esc(where)}.`] : null,
     pick != null ? [fmt12m(pick), 'Pickup. Show this QR to your driver.'] : null,
