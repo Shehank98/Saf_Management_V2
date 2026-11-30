@@ -12,7 +12,7 @@
  *   2. Project Settings (gear icon), tick "Show appsscript.json manifest file",
  *      then paste the contents of appsscript.json from the repo.
  *   3. Run the function  setup()  once (press Run) and approve the permission screen.
- *      Open View > Logs: it prints a RELAY_SECRET. Copy it.
+ *      The Execution log at the bottom prints a RELAY_SECRET. Copy it.
  *   4. Run  testSend()  to email yourself a sample.
  *   5. Deploy > New deployment > type "Web app":
  *        Execute as: Me
@@ -140,7 +140,7 @@ function setup() {
   Logger.log('Emails you can still send today: ' + MailApp.getRemainingDailyQuota());
 }
 
-/** Run this to email yourself a sample that looks like the real emails (header, details, button, inline image). */
+/** Run this to email yourself a sample in the same design as the real emails (photo, green card, button, inline image). */
 function testSend() {
   var me = Session.getEffectiveUser().getEmail();
   var dot = Utilities.newBlob(
@@ -148,23 +148,33 @@ function testSend() {
     'image/png',
     'dot.png'
   );
-  var f = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+  var f = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  var row = function (k, v, first) {
+    var line = first ? '' : 'border-top:1px solid #4f6a3e;';
+    return '<tr><td style="padding:11px 18px;' + line + 'font:bold 11px ' + f + ';letter-spacing:1px;text-transform:uppercase;color:#b9cc9a;width:36%">' + k + '</td>' +
+      '<td style="padding:11px 18px;' + line + 'font:600 15px ' + f + ';color:#f3f7e6">' + v + '</td></tr>';
+  };
   var html =
-    '<div style="background:#f4efe4;padding:28px 12px;' + f + '">' +
+    '<div style="background:#f4efe4;padding:24px 12px;font-family:' + f + '">' +
     '<div style="max-width:600px;margin:0 auto">' +
-    '<div style="text-align:center;font:bold 18px Georgia,serif;color:#1f1a14;padding:0 4px 16px">' + BRAND + '</div>' +
-    '<div style="background:#ffffff;border:1px solid #e7e0d2;border-top:3px solid #b45f24;border-radius:8px;padding:34px 36px">' +
-    '<div style="font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#b45f24">Test email</div>' +
-    '<div style="font:bold 25px Georgia,serif;color:#1f1a14;margin-top:10px">Your email relay works</div>' +
-    '<p style="color:#3d362e;font-size:15px;line-height:1.65;margin:18px 0 0">This is how details and buttons look in your booking emails.</p>' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e7e0d2;border-radius:8px">' +
-    '<tr><td style="padding:11px 16px;color:#7a6e60;font-size:13px;width:36%">Booking</td><td style="padding:11px 16px;font-weight:600;font-size:14px;color:#1f1a14">TEST-0001</td></tr>' +
-    '<tr><td style="padding:11px 16px;border-top:1px solid #e7e0d2;color:#7a6e60;font-size:13px">Inline image</td><td style="padding:11px 16px;border-top:1px solid #e7e0d2;font-size:14px"><img src="cid:dot" width="8" height="8" alt=""> loaded</td></tr></table>' +
-    '<a href="' + SITE_URL + '" style="display:block;text-align:center;background:#1f1a14;color:#ffffff;' +
-    'text-decoration:none;font-weight:600;font-size:15px;padding:14px;border-radius:6px">Visit the website</a>' +
-    '</div>' +
-    '<div style="text-align:center;font-size:12px;line-height:1.7;color:#8a7e70;padding:22px 0 0">' + BRAND + '<br>' +
-    '<a href="' + SITE_URL + '" style="color:#8a7e70">www.sharedsafarissrilanka.com</a></div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:14px"><tr>' +
+    '<td width="54"><img src="' + SITE_URL + '/icons/logo.png?v=2" width="44" height="44" alt="" style="display:block"></td>' +
+    '<td style="font:bold 17px Georgia,serif;color:#1f1a14">' + BRAND + '</td></tr></table>' +
+    '<div style="background:#ffffff;border:1px solid #e7e0d2;border-radius:18px;overflow:hidden">' +
+    '<img src="' + SITE_URL + '/assets/email/yala.jpg" width="600" alt="" style="display:block;width:100%;height:auto;border:0">' +
+    '<div style="background:#3f5a2e;padding:22px 28px 24px">' +
+    '<span style="display:inline-block;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.16);font:bold 11px ' + f + ';letter-spacing:1px;text-transform:uppercase;color:#ffffff">Test email</span>' +
+    '<div style="font:bold 26px Georgia,serif;color:#ffffff;margin-top:12px">Your email relay works</div></div>' +
+    '<div style="padding:24px 28px 28px">' +
+    '<p style="margin:0 0 14px;color:#3d362e;font-size:15px;line-height:1.65">This is how your booking emails will look. If you can see the park photo, the logo and the details card, everything is set up.</p>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#3f5a2e;border-radius:14px;border-collapse:separate">' +
+    row('Booking', '<span style="font-family:Courier New,monospace">TEST-0001</span>', true) +
+    row('Inline image', '<img src="cid:dot" width="8" height="8" alt=""> loaded') +
+    row('Emails left today', String(MailApp.getRemainingDailyQuota())) + '</table>' +
+    '<a href="' + SITE_URL + '" style="display:block;text-align:center;background:#c0682a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px;border-radius:10px;margin-top:16px">Visit the website</a>' +
+    '</div></div>' +
+    '<div style="text-align:center;font-size:12px;line-height:1.7;color:#7a6e60;padding:22px 0 0">' + BRAND + '<br>' +
+    '<a href="' + SITE_URL + '" style="color:#7a6e60">www.sharedsafarissrilanka.com</a></div>' +
     '</div></div>';
   MailApp.sendEmail(me, 'Test from the ' + BRAND + ' email relay', 'Your email relay works. ' + SITE_URL, {
     htmlBody: html,
