@@ -5,7 +5,7 @@ const isOn = id => $('#' + id).classList.contains('on');
 const num = id => +$('#' + id).value;
 const EV_LABELS = {
   company: [['admin_new_private', 'New private booking'], ['admin_new_request', 'New pay-at-pickup request'], ['admin_new_shared', 'Shared seat booked'], ['admin_started', 'Trip started (driver scanned a ticket)'], ['admin_shared_status', 'Shared trip confirmed / cancelled'], ['admin_cancelled', 'Booking cancelled'], ['admin_vendor_app', 'New partner application'], ['admin_daily', 'Daily summary at 7 PM']],
-  guests: [['cust_request', 'Booking received / request'], ['cust_confirmed', 'Confirmed + e-ticket link'], ['cust_reminder', 'Reminder 24h before'], ['cust_started', 'Trip started'], ['cust_thanks', 'Thank you + review request']],
+  guests: [['cust_request', 'Booking received / request'], ['cust_confirmed', 'Confirmed + e-ticket link'], ['cust_reminder', 'Reminder 24h before'], ['cust_driver', 'Driver name, mobile and jeep number'], ['cust_started', 'Trip started'], ['cust_thanks', 'Thank you + review request']],
   partners: [['vendor_job', 'New job offer'], ['vendor_payout', 'Payout sent + statement']],
 };
 let emailLog = null;

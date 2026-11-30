@@ -24,7 +24,7 @@ async function bookingView(db, b, c) {
   return {
     id: b.id, cur: b.currency || 'LKR', code: b.code, name: b.lead_name, firstName: (b.lead_name || '').split(' ')[0], email: b.email,
     phone: `${b.phone_cc} ${b.phone}`.trim(), session: { ...session, end12: fmt12(session.end) },
-    date: b.date, guests: b.guests, jeeps: b.jeeps, status: b.status, total: b.total, paid: b.paid,
+    loc: b.location_id, date: b.date, guests: b.guests, jeeps: b.jeeps, status: b.status, total: b.total, paid: b.paid,
     pickupWhere: b.pickup_mode === 'HOTEL' ? (b.hotel_name || 'your hotel') : 'our office',
     mealsText, extrasText: extras, notes: b.notes, assigned: asg.rowCount > 0,
     ticketUrl: qr.ticketLink(c.base, b.code), manageUrl: `${c.base}/booking?code=${encodeURIComponent(b.code)}&k=${secrets.sign(b.code)}`,
@@ -53,6 +53,7 @@ async function confirmed(db, b, { newBooking = false } = {}) {
   const c = await ctx(), v = await bookingView(db, b, c);
   await send(db, 'cust_confirmed', T.cust_confirmed(v, c), { to: v.email, entity: 'booking', entityId: v.code, qrLink: v.ticketUrl });
   await db.query('UPDATE bookings SET ticket_sent_at=now() WHERE id=$1', [b.id]);
+  driverNoticeLater(db, { bookingId: b.id });
   if (newBooking) await send(db, 'admin_new_private', T.admin_new_private(v, c), { to: await toCompany(), entity: 'booking', entityId: v.code });
 }
 
@@ -121,7 +122,65 @@ async function tempDriver(db, { to, name, plate, url, trip, from }) {
   await send(db, 'temp_driver', T.temp_driver({ name, plate, url, code: trip.code, date: trip.date, session, from }, c), { to, entity: trip.kind === 'shared' ? 'trip' : 'booking', entityId: trip.code });
 }
 
-module.exports = { tempDriver, ctx, bookingView, send, toCompany, newRequest, confirmed, declined, cancelled, reminder, started, thanks, jobOffer, handover, qrInline };
+/* ---- Driver details for the guest ---- */
+/** Who drives this trip: an active stand-in link wins, otherwise the jeep partner (offered or accepted). */
+async function driverFor(db, col, key) {
+  const t = (await db.query(`SELECT name, phone, plate FROM temp_drivers WHERE ${col}=$1 AND revoked_at IS NULL AND expires_at > now() ORDER BY id DESC LIMIT 1`, [key])).rows[0];
+  if (t) return { name: t.name, phone: t.phone, plate: t.plate, model: null };
+  const a = (await db.query(
+    `SELECT p.name, p.phone, COALESCE(a.vehicle_plate, p.vehicle_plate) AS plate, COALESCE(a.vehicle_model, p.vehicle_model) AS model
+       FROM assignments a JOIN partners p ON p.id=a.partner_id WHERE a.${col}=$1 AND a.role='JEEP' AND a.status<>'DECLINED' ORDER BY a.id DESC LIMIT 1`, [key])).rows[0];
+  return a || null;
+}
+
+/**
+ * Email the guests of a confirmed, upcoming trip their driver's name, mobile and jeep number.
+ * Safe to call any time: it sends nothing until a driver is set and the trip is confirmed, sends each
+ * guest the details once, and sends an "updated" email only when the driver or jeep changes.
+ */
+async function driverNotice(db, { bookingId = null, tripId = null }) {
+  const { todayStr } = require('../lib/util');
+  const c = await ctx();
+  let key, col, list = [], when, sesId, loc;
+  if (tripId) {
+    const t = (await db.query('SELECT * FROM shared_trips WHERE id=$1', [tripId])).rows[0];
+    if (!t || !['CONFIRMED', 'FULL'].includes(t.status)) return 0;
+    key = t.id; col = 'shared_trip_id'; when = t.date; sesId = t.session_id; loc = t.location_id;
+    // Guests who already have their e-ticket (the jeep is going ahead), one email per booking code.
+    const seats = (await db.query(`SELECT code, name, email, hotel_name FROM shared_seats WHERE trip_id=$1 AND status='PAID' AND ticket_sent_at IS NOT NULL AND email IS NOT NULL ORDER BY seat_no`, [t.id])).rows;
+    const seen = new Set();
+    for (const x of seats) if (!seen.has(x.code)) { seen.add(x.code); list.push({ code: x.code, name: x.name, email: x.email, pickupWhere: x.hotel_name || 'your hotel' }); }
+  } else {
+    const b = (await db.query('SELECT * FROM bookings WHERE id=$1', [bookingId])).rows[0];
+    if (!b || b.status !== 'CONFIRMED' || !b.email) return 0;
+    key = 'B' + b.id; col = 'booking_id'; when = b.date; sesId = b.session_id; loc = b.location_id;
+    list = [{ code: b.code, name: b.lead_name, email: b.email, pickupWhere: b.pickup_mode === 'HOTEL' ? (b.hotel_name || 'your hotel') : 'our office' }];
+  }
+  if (!list.length || String(when) < todayStr()) return 0;
+  const d = await driverFor(db, col, tripId || bookingId);
+  if (!d || !d.name) return 0;
+  const sig = [d.name, d.phone, d.plate].map(x => String(x || '').trim().toLowerCase()).join('|');
+  const session = settings.sessionAt(c.conf, loc || c.conf.defaultLoc, sesId);
+  let sent = 0;
+  for (const g of list) {
+    const prev = (await db.query('SELECT sig FROM driver_notices WHERE key=$1 AND code=$2', [key, g.code])).rows[0];
+    if (prev && prev.sig === sig) continue;
+    await db.query(`INSERT INTO driver_notices(key, code, sig) VALUES($1,$2,$3) ON CONFLICT (key, code) DO UPDATE SET sig=$3, sent_at=now()`, [key, g.code, sig]);
+    const ticketUrl = qr.ticketLink(c.base, g.code);
+    await send(db, 'cust_driver', T.cust_driver({ name: g.name, driver: d.name, phone: d.phone, plate: d.plate, model: d.model, date: when, session, pickupWhere: g.pickupWhere, code: g.code, ticketUrl, loc, update: !!prev }, c),
+      { to: g.email, entity: tripId ? 'trip' : 'booking', entityId: tripId || g.code });
+    sent++;
+  }
+  return sent;
+}
+
+/** Run driverNotice after the current transaction commits, in its own transaction (never blocks the caller). */
+function driverNoticeLater(db, ref) {
+  const run = () => require('../db').tx(x => driverNotice(x, ref)).catch(e => console.warn('[driver-notice]', e.message));
+  if (db && typeof db.after === 'function') db.after(run); else return run();
+}
+
+module.exports = { driverNotice, driverNoticeLater, driverFor, tempDriver, ctx, bookingView, send, toCompany, newRequest, confirmed, declined, cancelled, reminder, started, thanks, jobOffer, handover, qrInline };
 
 /* ---- Shared trips: started / thanks go to every paid guest ---- */
 async function sharedGuests(db, trip, c) {

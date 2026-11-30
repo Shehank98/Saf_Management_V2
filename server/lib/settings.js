@@ -7,13 +7,13 @@ const EVENTS = {
   admin_new_private: true, admin_new_request: true, admin_new_shared: true, admin_started: true,
   admin_shared_status: true, admin_cancelled: true, admin_vendor_app: true, admin_daily: true,
   // guests
-  cust_request: true, cust_confirmed: true, cust_reminder: true, cust_started: true, cust_thanks: true,
+  cust_request: true, cust_confirmed: true, cust_reminder: true, cust_started: true, cust_thanks: true, cust_driver: true,
   // partners
   vendor_job: true, vendor_payout: true,
 };
 
 const DEFAULTS = {
-  business: { name: 'Shared Safari Sri Lanka', domain: 'sharedsafarisrilanka.com', phone: '+94 77 000 0000', email: 'bookings@sharedsafarisrilanka.com', office: 'Main Street, Tissamaharama', reviewUrl: '' },
+  business: { name: 'Shared Safari Sri Lanka', domain: 'sharedsafarissrilanka.com', phone: '+94 77 000 0000', email: 'bookings@sharedsafarissrilanka.com', office: 'Main Street, Tissamaharama', reviewUrl: '' },
   rules: { fleet: 4, maxPerJeep: 6, minLead: 'daybefore20', maxAheadMonths: 4 },
   policy: [[48, 100], [24, 50], [0, 0]],
   content: {},
@@ -23,7 +23,7 @@ const DEFAULTS = {
   payments: { deposit: 0.3, allowFull: true, allowLater: true, currency: 'LKR', usdRate: 300 },
   costs: { jeepFee: { morning: 12000, evening: 12000, full: 22000 }, guideFee: { morning: 4000, evening: 4000, full: 7000 }, mealCost: 900, camCost: 1500 },
   pickup: { radiusKm: 7, baseLat: 6.2833, baseLng: 81.2886 },
-  emails: { recipients: ['bookings@yalawildsafaris.lk'], events: EVENTS },
+  emails: { recipients: ['bookings@sharedsafarissrilanka.com'], events: EVENTS },
   partners: { scanAny: false },
   // private = the private-jeep website and admin pages. Off: only shared safaris are shown (code stays, one switch brings it back).
   features: { private: false },

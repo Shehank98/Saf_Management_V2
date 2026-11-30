@@ -475,6 +475,12 @@ test('handover: only the driver holding the job can start the trip; office or dr
   const code = out.json.code;
   await query(`UPDATE bookings SET status='CONFIRMED' WHERE code=$1`, [code]);
   assert.equal((await admin('POST', `/api/admin/bookings/${code}/assign`, { jeep: d1 })).status, 200);
+  // the guest is told who the driver is (name, mobile, jeep number), once
+  const mine = async () => (await emails('cust_driver')).filter(e => e.entity_id === code);
+  let dn = await mine();
+  assert.equal(dn.length, 1); assert.match(dn[0].html, /Kamal/); assert.match(dn[0].html, /CAB-1111/); assert.match(dn[0].subject, /Your driver/);
+  assert.equal((await admin('POST', `/api/admin/bookings/${code}/assign`, { jeep: d1 })).status, 200);
+  assert.equal((await mine()).length, 1, 'same driver again: no second email');
   const aid = (await query(`SELECT id FROM assignments WHERE partner_id=$1`, [d1])).rows[0].id;
   await api('POST', `/api/partner/jobs/${aid}/accept`, null, c1);
   const blocked = await api('POST', '/api/checkin', { code, preview: true }, c2);
@@ -486,6 +492,9 @@ test('handover: only the driver holding the job can start the trip; office or dr
   const ready = await api('POST', '/api/checkin', { code, preview: true }, c2);
   assert.equal(ready.json.kind, 'ready'); assert.equal(ready.json.info.plate, 'CAB-9999');
   assert.ok((await emails('vendor_job')).some(e => e.to_addr === 'nimal@t.lk' && /handed/i.test(e.subject)));
+  dn = await mine();
+  assert.equal(dn.length, 2, 'new driver: the guest gets an update'); assert.match(dn[1].subject, /Driver update/); assert.match(dn[1].html, /Nimal/); assert.match(dn[1].html, /CAB-9999/);
+  assert.doesNotMatch(dn[1].html, /[\u{1F300}-\u{1FAFF}]/u, 'no emoji');
   // office can change it back directly
   assert.equal((await admin('POST', '/api/admin/jobs/handover', { code, role: 'JEEP', to: d1 })).status, 200);
   assert.equal((await api('POST', '/api/checkin', { code, preview: true }, c1)).json.kind, 'ready');

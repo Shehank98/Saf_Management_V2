@@ -224,6 +224,8 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
   setHeaders: (res, file) => {
     if (file.endsWith('sw.js')) res.set('Cache-Control', 'no-cache');
     if (file.endsWith('.webmanifest')) res.type('application/manifest+json');
+    // Pictures used inside emails (header photos, logo) must load from any mail app, not only from this site.
+    if (/[\\/](email|icons)[\\/]/.test(file)) res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   },
 }));
 

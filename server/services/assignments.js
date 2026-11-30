@@ -34,6 +34,8 @@ async function assign(db, { bookingId = null, tripId = null, date, role, partner
   const ins = await db.query(`INSERT INTO assignments(booking_id, shared_trip_id, partner_id, role, fee) VALUES($1,$2,$3,$4,$5) RETURNING id`,
     [bookingId, tripId, partnerId, role, fee]);
   await activity.log(db, bookingId ? 'booking' : 'trip', key, `Assigned ${pr.name} (${ROLE_LABEL[role]})${role === 'MEALS' ? '' : ' · offer emailed'}`, actor);
+  // The guests hear who their driver is (only once the trip is confirmed; see notify.driverNotice).
+  if (role === 'JEEP') require('./notify').driverNoticeLater(db, bookingId ? { bookingId } : { tripId });
   return { changed: true, partner: pr, fee, aid: ins.rows[0].id };
 }
 
@@ -57,6 +59,7 @@ async function handover(db, { aid, toPartnerId, plate, model, by }) {
     // Same partner, different vehicle.
     await db.query('UPDATE assignments SET vehicle_plate=$2, vehicle_model=$3 WHERE id=$1', [a.id, cleanPlate, cleanModel]);
     await activity.log(db, a.booking_id ? 'booking' : 'trip', trip.code, `${from.name} changed the vehicle to ${cleanPlate || 'their own jeep'}`, by.name);
+    if (a.role === 'JEEP') require('./notify').driverNoticeLater(db, a.booking_id ? { bookingId: a.booking_id } : { tripId: a.shared_trip_id });
     return { aid: a.id, partner: null, trip, plate: cleanPlate };
   }
   const to = (await db.query('SELECT * FROM partners WHERE id=$1', [toPartnerId])).rows[0];
@@ -68,6 +71,7 @@ async function handover(db, { aid, toPartnerId, plate, model, by }) {
     `INSERT INTO assignments(booking_id, shared_trip_id, partner_id, role, fee, status, responded_at, vehicle_plate, vehicle_model, handed_from, handed_at)
      VALUES($1,$2,$3,$4,$5,'ACCEPTED',now(),$6,$7,$8,now()) RETURNING id`,
     [a.booking_id, a.shared_trip_id, to.id, a.role, a.fee, cleanPlate || (a.role === 'JEEP' ? to.vehicle_plate : null), cleanModel || (a.role === 'JEEP' ? to.vehicle_model : null), from.id]);
+  if (a.role === 'JEEP') require('./notify').driverNoticeLater(db, a.booking_id ? { bookingId: a.booking_id } : { tripId: a.shared_trip_id });
   await activity.log(db, a.booking_id ? 'booking' : 'trip', trip.code, `${ROLE_LABEL[a.role]} job handed from ${from.name} to ${to.name}${cleanPlate ? ' · vehicle ' + cleanPlate : ''}`, by.name);
   return { aid: ins.rows[0].id, partner: to, from, trip, role: a.role, fee: a.fee, plate: cleanPlate || to.vehicle_plate };
 }

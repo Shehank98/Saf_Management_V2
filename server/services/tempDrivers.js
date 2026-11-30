@@ -55,6 +55,7 @@ async function create({ code, trip, name, phone, plate, email }, by) {
     const temp = (await db.query(
       `INSERT INTO temp_drivers(token_hash, ${col(t)}, name, phone, plate, email, from_partner_id, created_by, expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [U.sha256(token), t.key, name, phone, plate, email || null, fromPartner, by.name, expires])).rows[0];
+    require('./notify').driverNoticeLater(db, t.kind === 'shared' ? { tripId: t.key } : { bookingId: t.key });
     await activity.log(db, t.kind === 'shared' ? 'trip' : 'booking', t.code, `Temporary driver ${name} (${plate}, ${phone}) can start this trip with a one-trip link`, by.name);
     return { temp, trip: t };
   });

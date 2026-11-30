@@ -9,7 +9,7 @@ const GROUP_TOGGLE = {
   admin_started: 'admin_started', admin_shared_status: 'admin_shared_status', admin_cancelled: 'admin_cancelled',
   admin_vendor_app: 'admin_vendor_app', admin_daily: 'admin_daily',
   cust_request: 'cust_request', cust_confirmed: 'cust_confirmed', cust_reminder: 'cust_reminder',
-  cust_started: 'cust_started', cust_thanks: 'cust_thanks', vendor_job: 'vendor_job', vendor_payout: 'vendor_payout',
+  cust_started: 'cust_started', cust_thanks: 'cust_thanks', cust_driver: 'cust_driver', vendor_job: 'vendor_job', vendor_payout: 'vendor_payout',
 };
 
 async function eventEnabled(template, conf) {

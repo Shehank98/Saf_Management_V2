@@ -513,3 +513,13 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS blog_posts_pub ON blog_posts (published, published_at DESC);
+
+-- Driver details emailed to guests: one row per trip (or private booking) and booking code, so each guest
+-- gets the details once and again only when the driver or jeep changes. key = shared trip id or 'B'+booking id.
+CREATE TABLE IF NOT EXISTS driver_notices (
+  key     text NOT NULL,
+  code    text NOT NULL,
+  sig     text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (key, code)
+);

@@ -199,7 +199,10 @@ async function evaluate(db, tripId) {
       const link = qr.ticketLink(base, code);
       await notify.send(db, 'cust_shared_ticket', T.cust_shared_ticket({ trip: t, session, seats: grp.map(x => x.seat_no), code, ticketUrl: link, name: grp[0].name }, { conf, base }), { to: grp[0].email, entity: 'trip', entityId: tripId, qrLink: link });
     }
-    if (todo.length) await db.query(`UPDATE shared_seats SET ticket_sent_at=now() WHERE id = ANY($1)`, [todo.map(s => s.id)]);
+    if (todo.length) {
+      await db.query(`UPDATE shared_seats SET ticket_sent_at=now() WHERE id = ANY($1)`, [todo.map(s => s.id)]);
+      notify.driverNoticeLater(db, { tripId }); // the driver may already be set: newly ticketed guests get the details too
+    }
   }
   if (newStatus !== before) {
     await db.query('UPDATE shared_trips SET status=$2 WHERE id=$1', [tripId, newStatus]);
