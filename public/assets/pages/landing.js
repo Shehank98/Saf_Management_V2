@@ -140,7 +140,33 @@ function parks() {
   if (!still && slides.length > 1) setTimeout(function hint() { if (touched) return; stage.classList.remove('hint'); void stage.offsetWidth; stage.classList.add('hint'); setTimeout(hint, 9000) }, 2200);
 })();
 
-function pick(id) { loc = id; $('#qLoc').value = id; fillSessions(); observe() }
+function pick(id) { loc = id; $('#qLoc').value = id; fillSessions(); observe(); sheetChoices() }
+
+/* ---------- phone: the search opens as a bottom sheet with park photo cards and a session switch ---------- */
+const finder = $('#quick'), heroIn = $('.heroin'), phone = matchMedia('(max-width:700px)');
+let fscrim = null;
+function sheetChoices() {
+  const fp = $('#fPark'), fs = $('#fSes'); if (!fp) return;
+  fp.classList.toggle('many', LOCS.length > 3);
+  fp.innerHTML = LOCS.map((l, i) => `<button type="button" role="radio" aria-checked="${l.id === loc}" class="${l.id === loc ? 'on' : ''}" data-l="${esc(l.id)}"><img src="${parkPhoto(l, i)}" alt="" loading="lazy"><span>${esc(l.name.replace(/ National Park$/, ''))}</span></button>`).join('');
+  const cur = $('#qSes').value;
+  fs.innerHTML = sessAt(LOC()).map(([k, s]) => `<button type="button" role="radio" aria-checked="${k === cur}" class="${k === cur ? 'on' : ''}" data-k="${k}">${esc(s.short)}<small>${esc(String(s.time).split(' - ')[0])}</small></button>`).join('');
+  fp.querySelectorAll('button').forEach(b => b.onclick = () => pick(b.dataset.l));
+  fs.querySelectorAll('button').forEach(b => b.onclick = () => { $('#qSes').value = b.dataset.k; $('#qSes').dispatchEvent(new Event('change')); sheetChoices() });
+  const s = sessAt(LOC()).find(([k]) => k === cur), dv = d.value ? new Date(d.value + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const sum = $('#fbtnSum'); if (sum) sum.textContent = [LOC() ? LOC().name.replace(/ National Park$/, '') : '', s ? s[1].short : '', dv].filter(Boolean).join(' · ') || 'Choose park, session and date';
+}
+d.addEventListener('change', sheetChoices);
+// On phones the sheet sits directly in <body>: the banner text moves on scroll, which would carry a fixed sheet with it.
+const placeFinder = () => {
+  if (phone.matches) { if (finder.parentNode !== document.body) document.body.appendChild(finder); if (!fscrim) { fscrim = document.createElement('div'); fscrim.className = 'fscrim'; fscrim.hidden = true; fscrim.onclick = closeFinder; document.body.appendChild(fscrim) } }
+  else { if (finder.parentNode !== heroIn) heroIn.appendChild(finder); closeFinder() }
+};
+function openFinder() { sheetChoices(); finder.classList.add('open'); fscrim.hidden = false; requestAnimationFrame(() => fscrim.classList.add('on')); document.body.style.overflow = 'hidden'; setTimeout(() => { const b = $('#fPark button.on'); if (b) b.focus({ preventScroll: true }) }, 280) }
+function closeFinder() { finder.classList.remove('open'); if (fscrim) { fscrim.classList.remove('on'); setTimeout(() => { fscrim.hidden = true }, 250) } document.body.style.overflow = '' }
+$('#openFinder').onclick = openFinder; $('#closeFinder').onclick = closeFinder;
+addEventListener('keydown', e => { if (e.key === 'Escape' && finder.classList.contains('open')) { closeFinder(); $('#openFinder').focus() } });
+placeFinder(); phone.addEventListener('change', placeFinder);
 
 /* ---------- motion: reveal on scroll, parallax, pause when hidden ---------- */
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { threshold: .12 }) : null;
