@@ -1,5 +1,6 @@
 /**
- * Safari email relay (Google Apps Script web app)
+ * Shared Safaris Sri Lanka - email relay (Google Apps Script web app)
+ * Website: https://www.sharedsafarissrilanka.com
  * ------------------------------------------------------------------
  * Your Railway server designs every email (subject, HTML, buttons, QR code image)
  * and sends it here. This script checks a shared secret and then sends the message
@@ -36,6 +37,8 @@
  * The Web app URL stays the same.
  */
 
+var BRAND = 'Shared Safaris Sri Lanka';
+var SITE_URL = 'https://www.sharedsafarissrilanka.com';
 var MAX_HTML_CHARS = 400000;   // refuse oversized messages
 var MAX_INLINE_IMAGES = 3;     // QR code etc.
 var EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
@@ -77,7 +80,7 @@ function doPost(e) {
 
     var options = {
       htmlBody: html,
-      name: String(body.fromName || 'Yala Wild Safaris').slice(0, 80)
+      name: String(body.fromName || BRAND).slice(0, 80)
     };
     if (body.replyTo && EMAIL_RE.test(String(body.replyTo))) {
       options.replyTo = String(body.replyTo);
@@ -116,7 +119,7 @@ function doPost(e) {
 function doGet() {
   return reply_({
     ok: true,
-    service: 'Safari email relay',
+    service: BRAND + ' email relay',
     emailsLeftToday: MailApp.getRemainingDailyQuota()
   });
 }
@@ -137,7 +140,7 @@ function setup() {
   Logger.log('Emails you can still send today: ' + MailApp.getRemainingDailyQuota());
 }
 
-/** Run this to email yourself a sample that looks like the real emails (button, card, inline image). */
+/** Run this to email yourself a sample that looks like the real emails (header, details, button, inline image). */
 function testSend() {
   var me = Session.getEffectiveUser().getEmail();
   var dot = Utilities.newBlob(
@@ -147,23 +150,26 @@ function testSend() {
   );
   var f = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
   var html =
-    '<div style="background:#f2f0ec;padding:28px 12px">' +
+    '<div style="background:#f4efe4;padding:28px 12px;' + f + '">' +
     '<div style="max-width:600px;margin:0 auto">' +
-    '<div style="font:bold 18px Georgia,serif;color:#1c1917;padding:0 4px 14px">Email relay</div>' +
-    '<div style="background:#ffffff;border:1px solid #e7e5e4;border-top:3px solid #b45f24;border-radius:8px;padding:34px 36px;' + f + '">' +
+    '<div style="text-align:center;font:bold 18px Georgia,serif;color:#1f1a14;padding:0 4px 16px">' + BRAND + '</div>' +
+    '<div style="background:#ffffff;border:1px solid #e7e0d2;border-top:3px solid #b45f24;border-radius:8px;padding:34px 36px">' +
     '<div style="font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#b45f24">Test email</div>' +
-    '<div style="font:bold 25px Georgia,serif;color:#1c1917;margin-top:10px">Your email relay works</div>' +
-    '<p style="color:#3f3a36;font-size:15px;line-height:1.65;margin:20px 0 0">This is how buttons and details look in your booking emails.</p>' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e7e5e4;border-radius:8px">' +
-    '<tr><td style="padding:11px 16px;color:#78716c;font-size:13px;width:36%">Booking</td><td style="padding:11px 16px;font-weight:600;font-size:14px;color:#1c1917">TEST-0001</td></tr>' +
-    '<tr><td style="padding:11px 16px;border-top:1px solid #e7e5e4;color:#78716c;font-size:13px">Inline image</td><td style="padding:11px 16px;border-top:1px solid #e7e5e4;font-size:14px"><img src="cid:dot" width="8" height="8" alt=""> loaded</td></tr></table>' +
-    '<a href="https://script.google.com" style="display:block;text-align:center;background:#1c1917;color:#ffffff;' +
-    'text-decoration:none;font-weight:600;font-size:15px;padding:14px;border-radius:8px">Open my e-ticket</a>' +
-    '</div></div></div>';
-  MailApp.sendEmail(me, 'Test from the safari email relay', 'It works.', {
+    '<div style="font:bold 25px Georgia,serif;color:#1f1a14;margin-top:10px">Your email relay works</div>' +
+    '<p style="color:#3d362e;font-size:15px;line-height:1.65;margin:18px 0 0">This is how details and buttons look in your booking emails.</p>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e7e0d2;border-radius:8px">' +
+    '<tr><td style="padding:11px 16px;color:#7a6e60;font-size:13px;width:36%">Booking</td><td style="padding:11px 16px;font-weight:600;font-size:14px;color:#1f1a14">TEST-0001</td></tr>' +
+    '<tr><td style="padding:11px 16px;border-top:1px solid #e7e0d2;color:#7a6e60;font-size:13px">Inline image</td><td style="padding:11px 16px;border-top:1px solid #e7e0d2;font-size:14px"><img src="cid:dot" width="8" height="8" alt=""> loaded</td></tr></table>' +
+    '<a href="' + SITE_URL + '" style="display:block;text-align:center;background:#1f1a14;color:#ffffff;' +
+    'text-decoration:none;font-weight:600;font-size:15px;padding:14px;border-radius:6px">Visit the website</a>' +
+    '</div>' +
+    '<div style="text-align:center;font-size:12px;line-height:1.7;color:#8a7e70;padding:22px 0 0">' + BRAND + '<br>' +
+    '<a href="' + SITE_URL + '" style="color:#8a7e70">www.sharedsafarissrilanka.com</a></div>' +
+    '</div></div>';
+  MailApp.sendEmail(me, 'Test from the ' + BRAND + ' email relay', 'Your email relay works. ' + SITE_URL, {
     htmlBody: html,
     inlineImages: { dot: dot },
-    name: 'Safari email relay'
+    name: BRAND
   });
   Logger.log('Sent a test email to ' + me);
 }
