@@ -22,13 +22,13 @@ app.use(helmet({
     useDefaults: false,
     directives: {
       'default-src': ["'self'"],
-      'script-src': ["'self'", "'unsafe-inline'"],
+      'script-src': ["'self'", "'unsafe-inline'", ...(config.googleMapsKey ? ['https://maps.googleapis.com', 'https://maps.gstatic.com'] : [])],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       'font-src': ["'self'", 'https://fonts.gstatic.com'],
-      'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
-      'connect-src': ["'self'", 'https://nominatim.openstreetmap.org'],
+      'img-src': ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org', ...(config.googleMapsKey ? ['https://*.googleapis.com', 'https://*.gstatic.com', 'https://*.google.com', 'https://*.ggpht.com', 'https://*.googleusercontent.com'] : [])],
+      'connect-src': ["'self'", 'https://nominatim.openstreetmap.org', ...(config.googleMapsKey ? ['https://*.googleapis.com', 'https://*.google.com', 'https://*.gstatic.com', 'data:', 'blob:'] : [])],
       'media-src': ["'self'", 'blob:'],
-      'worker-src': ["'self'"],
+      'worker-src': ["'self'", ...(config.googleMapsKey ? ['blob:'] : [])],
       'manifest-src': ["'self'"],
       'frame-ancestors': ["'self'"],   // only our own pages (the admin live preview) may frame the site
       'base-uri': ["'self'"],

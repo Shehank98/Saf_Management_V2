@@ -274,7 +274,7 @@ async function pickSeats() {
       if (f.pmode !== 'hotel' || !f.hotelOpen) return `<div class="ch-opts"><button type="button" class="ch-o" data-pm="hotel">🏨 From my hotel</button><button type="button" class="ch-o" data-pm="office">🏢 Meet at your office</button></div>`;
       return `<div class="ch-hotel"><input class="inp" id="fh" value="${esc(f.hotel)}" placeholder="Hotel name" aria-label="Hotel name">
         <div class="msearch"><input class="inp" id="ps" placeholder="Search your hotel or town" autocomplete="off" aria-label="Search your hotel or town"><div class="mres" id="pr"></div></div>
-        <div class="lmap" id="pmap"></div><p class="tiny muted" id="pinfo" style="margin:6px 0 0">${f.km != null ? esc(pinText()) : 'Search, or tap the map to drop a pin on your hotel.'}</p>
+        <div class="lmap" id="pmap"></div><button type="button" class="btn ghost sm" id="ploc" style="margin-top:8px">Use my location</button><p class="tiny muted" id="pinfo" style="margin:6px 0 0">${f.km != null ? esc(pinText()) : 'Search, or tap the map to drop a pin on your hotel.'}</p>
         <div class="ch-row"><button type="button" class="lnk" data-pm="office">Meet at the office instead</button><button type="button" class="btn primary sm" id="hotelOk">Use this hotel</button></div></div>`;
     }
     if (q.k === 'extras') return `<div class="ch-ex">
@@ -376,25 +376,28 @@ async function pickSeats() {
   const pinText = () => f.km <= park.radiusKm ? `✓ ${f.km} km from our base: free pickup.` : `That pin is ${f.km} km away. Free pickup is within ${park.radiusKm} km, so please choose "Meet at our office".`;
 
   function pickupMap(chk) {
-    if (typeof L === 'undefined') { $('#pmap').innerHTML = '<p class="small muted" style="padding:12px">Map unavailable.</p>'; return }
     const base = [park.lat, park.lng];
-    const map = slMap($('#pmap'), { center: f.lat != null ? [f.lat, f.lng] : base, zoom: 12 });
-    const ring = L.circle(base, { radius: park.radiusKm * 1000, color: '#5b6b3a', weight: 2, fillOpacity: .07 }).addTo(map);
-    L.circleMarker(base, { radius: 7, color: '#c0682a', fillOpacity: 1 }).addTo(map).bindTooltip('Our base');
-    let pin = f.lat != null ? L.marker([f.lat, f.lng], { draggable: true }).addTo(map) : null;
+    // Google Maps when a key is set, otherwise OpenStreetMap: slPicker hides the difference.
+    const map = slPicker($('#pmap'), { center: f.lat != null ? [f.lat, f.lng] : base, zoom: 12 })
+      .ring(base, park.radiusKm, { color: '#5b6b3a', fill: 0.07 }).base(base, 'Our base', { stroke: '#c0682a', fill: '#c0682a' });
     const put = (lat, lng, name) => {
       if (!inSriLanka(lat, lng)) return toast('Please drop the pin in Sri Lanka.');
       f.lat = lat; f.lng = lng; f.km = Math.round(haversine(base[0], base[1], lat, lng) * 10) / 10;
-      if (!pin) { pin = L.marker([lat, lng], { draggable: true }).addTo(map); pin.on('dragend', () => { const p = pin.getLatLng(); put(p.lat, p.lng) }) } else pin.setLatLng([lat, lng]);
+      map.pin(lat, lng);
       const fh = $('#fh'); if (name && fh && !fh.value) fh.value = name;
       $('#pinfo').innerHTML = esc(pinText()); $('#pinfo').style.color = f.km <= park.radiusKm ? 'var(--ok)' : 'var(--bad)';
       chk();
     };
-    if (pin) pin.on('dragend', () => { const p = pin.getLatLng(); put(p.lat, p.lng) });
-    map.on('click', e => put(e.latlng.lat, e.latlng.lng));
-    slSearchBox($('#ps'), $('#pr'), x => { put(x.lat, x.lng, x.short); map.setView([x.lat, x.lng], 14) });
-    if (f.lat == null) map.fitBounds(ring.getBounds().pad(0.2));
-    setTimeout(() => map.invalidateSize(), 200);
+    map.onTap((lat, lng) => put(lat, lng));
+    if (f.lat != null) map.pin(f.lat, f.lng).view(f.lat, f.lng, 14); else map.fit(0.2);
+    slSearchBox($('#ps'), $('#pr'), x => { put(x.lat, x.lng, x.short); map.view(x.lat, x.lng, 15) }, map);
+    const loc = $('#ploc');
+    if (loc) loc.onclick = () => {
+      if (!navigator.geolocation) return toast('Your browser cannot share its location. Tap the map instead.');
+      loc.disabled = true;
+      navigator.geolocation.getCurrentPosition(p => { loc.disabled = false; const { latitude: la, longitude: lo } = p.coords; if (!inSriLanka(la, lo)) return toast('Your location is outside Sri Lanka. Search for your hotel instead.'); put(la, lo); map.view(la, lo, 15) },
+        () => { loc.disabled = false; toast('Could not get your location. Tap the map instead.') }, { enableHighAccuracy: true, timeout: 10000 });
+    };
   }
 
   autoRefresh(async () => {

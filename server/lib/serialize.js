@@ -29,6 +29,7 @@ function sessionsForClient(conf) {
 function publicConfig(conf) {
   const base = settings.baseUrl(conf);
   return {
+    mapsKey: require('../config').googleMapsKey || undefined,
     brand: conf.business.name, domain: base.replace(/^https?:\/\//, ''), baseUrl: base, phone: conf.business.phone, email: conf.business.email, office: conf.business.office,
     sessions: sessionsForClient(conf),
     extras: Object.fromEntries(Object.entries(conf.extras).filter(([, e]) => e.active).map(([k, e]) => [k, { name: e.name, price: e.price, per: e.per }])),

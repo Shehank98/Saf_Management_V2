@@ -34,22 +34,17 @@ function place(lat, lng, fly) {
   const ll = [lat, lng];
   dist = Math.round(km(BASE, ll) * 10) / 10;
   setP('lat', lat.toFixed(6)); setP('lng', lng.toFixed(6)); setP('pdist', dist);
-  if (map) {
-    if (!pin) { pin = L.marker(ll, { draggable: true }).addTo(map); pin.on('dragend', () => { const p = pin.getLatLng(); place(p.lat, p.lng) }) } else pin.setLatLng(ll);
-    if (fly) map.setView(ll, Math.max(map.getZoom(), 14));
-  }
+  if (map) { map.pin(lat, lng); if (fly) map.view(lat, lng, Math.max(map.zoom(), 15)) }
   validate();
 }
-if (typeof L !== 'undefined') {
-  map = slMap('map', { center: BASE, zoom: 12 });
-  const ring = L.circle(BASE, { radius: RADIUS_KM * 1000, color: '#c0682a', weight: 2, fillColor: '#c0682a', fillOpacity: .08 }).addTo(map);
-  L.circleMarker(BASE, { radius: 7, color: '#2b2118', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(map).bindTooltip('Our base', { permanent: true, direction: 'top', offset: [0, -6] });
-  map.fitBounds(ring.getBounds().pad(0.25));
-  map.on('click', e => place(e.latlng.lat, e.latlng.lng));
+{
+  // Google Maps when a key is set, otherwise OpenStreetMap: slPicker hides the difference.
+  map = slPicker('map', { center: BASE, zoom: 12 })
+    .ring(BASE, RADIUS_KM, { color: '#c0682a', fill: 0.08 }).base(BASE, 'Our base', { stroke: '#2b2118', fill: '#fff', always: true })
+    .fit(0.25).onTap((lat, lng) => place(lat, lng));
   if (P.has('lat')) place(+P.get('lat'), +P.get('lng'));
   $('#map').insertAdjacentHTML('beforebegin', '<div class="msearch"><input class="inp" id="msearch" placeholder="Search your hotel or town in Sri Lanka" autocomplete="off"><div class="mres" id="mres"></div></div>');
-  slSearchBox($('#msearch'), $('#mres'), x => { place(x.lat, x.lng, true); if (!$('#hotel').value.trim()) { $('#hotel').value = x.short; validate() } });
-  setTimeout(() => map.invalidateSize(), 300);
+  slSearchBox($('#msearch'), $('#mres'), x => { place(x.lat, x.lng, true); if (!$('#hotel').value.trim()) { $('#hotel').value = x.short; validate() } }, map);
 }
 $('#locate').onclick = () => {
   if (!navigator.geolocation) return toast('Your browser cannot share its location. Tap the map instead.');
@@ -58,7 +53,7 @@ $('#locate').onclick = () => {
 function validate() {
   $$('.opt').forEach(o => { const on = o.dataset.v === mode; o.classList.toggle('on', on); o.setAttribute('aria-checked', on) });
   $('#hotelBox').style.display = mode === 'hotel' ? 'block' : 'none'; setP('pmode', mode);
-  if (mode === 'hotel' && map) setTimeout(() => map.invalidateSize(), 50);
+  if (mode === 'hotel' && map) setTimeout(() => map.resize(), 50);
   let ok = true;
   if (mode === 'hotel') {
     const name = $('#hotel').value.trim(); setP('hotel', name);

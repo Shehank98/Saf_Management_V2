@@ -15,6 +15,7 @@ The whole system (public site, admin, partner portal, API, scheduler) is **one N
 | `NODE_ENV` | `production` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | your first owner login (used once; delete the password afterwards) |
 | `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET` | from [APPS_SCRIPT.md](APPS_SCRIPT.md) |
+| `GOOGLE_MAPS_KEY` | optional: Google map and place search on the pickup step (Maps JavaScript API + Places API (New), key restricted to your domain). Without it the free OpenStreetMap map is used |
 | `PAYMENT_PROVIDERS` | `mock` to try it first, then `onepay,stripe` (OnePay first for local cards, Stripe for foreign cards) |
 | `ONEPAY_APP_ID`, `ONEPAY_APP_TOKEN`, `ONEPAY_HASH_SALT` | see OnePay below |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | see Stripe below |

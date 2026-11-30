@@ -15,6 +15,8 @@ const config = {
   disableScheduler: env.DISABLE_INTERNAL_SCHEDULER === '1',
   // Email goes through a Google Apps Script web app (see /appscript).
   appsScriptUrl: env.APPS_SCRIPT_URL || '',
+  // Google Maps browser key (pickup map + place search). Restrict it to your domain in Google Cloud.
+  googleMapsKey: (env.GOOGLE_MAPS_KEY || '').trim(),
   appsScriptSecret: env.APPS_SCRIPT_SECRET || '',
   // Payments
   paymentProviders: (env.PAYMENT_PROVIDERS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
