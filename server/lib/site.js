@@ -176,6 +176,15 @@ function blogListPage(conf, posts, ver) {
   <section class="sx-sec"><div class="sx-wrap">${posts.length ? `<div class="sx-grid sx-g3">${posts.map(postCard).join('')}</div>` : `<p class="sx-muted" data-c="blog.empty">${esc(T(conf, 'blog.empty'))}</p>`}</div></section>`;
   return shell(conf, { title, desc, path: PATHS.blog, active: 'blog', ogImage: '/assets/gallery/05.jpg', body, ld: [{ '@context': 'https://schema.org', '@type': 'Blog', name: `${brand} blog`, url: base + PATHS.blog }, crumbLD(base, brand, [['Blog', PATHS.blog]])] }, ver);
 }
+/** "## Frequently asked questions" with "### question" + answer paragraphs in a post becomes FAQ search data. */
+function faqFrom(body) {
+  const m = String(body || '').replace(/\r\n?/g, '\n').match(/^## +(?:frequently asked questions|faqs?)\s*$([\s\S]*?)(?=^## |(?![\s\S]))/im);
+  if (!m) return null;
+  const plain = t => t.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
+  const qa = m[1].split(/^### +/m).slice(1).map(x => { const [q, ...rest] = x.split('\n'); return { q: plain(q), a: plain(rest.join(' ')) }; }).filter(x => x.q && x.a);
+  return qa.length ? { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qa.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) } : null;
+}
+
 function blogPostPage(conf, post, related, ver) {
   const base = require('./settings').baseUrl(conf), brand = conf.business.name, path = `/blog/${post.slug}/`;
   const title = post.seoTitle || seo.titled(post.title, brand);
@@ -188,6 +197,7 @@ function blogPostPage(conf, post, related, ver) {
   ${related.length ? `<section class="sx-sec sx-alt"><div class="sx-wrap"><h2>More from the blog</h2><div class="sx-grid sx-g3">${related.map(postCard).join('')}</div></div></section>` : ''}
   ${finalCta(conf, 'final.h2', 'final.p', bookUrl(conf), 'final.cta1')}`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: desc, datePublished: post.publishedAt, dateModified: post.updatedAt || post.publishedAt, author: { '@type': 'Organization', name: post.author || brand }, publisher: { '@type': 'Organization', name: brand }, mainEntityOfPage: base + path, ...(post.cover ? { image: base + post.cover } : {}) }, crumbLD(base, brand, [['Blog', PATHS.blog], [post.title, path]])];
+  const faq = faqFrom(post.body); if (faq) ld.push(faq);
   return shell(conf, { title, desc, path, active: 'blog', body, ld, ogType: 'article', ogImage: post.cover || '/assets/gallery/05.jpg' }, ver);
 }
 

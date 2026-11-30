@@ -161,6 +161,21 @@ async function seedSite() {
   }
   // One time: the website is called "Shared Safari Sri Lanka" (only when the name is still the old default).
   if (await once('secret:once-rename-v1')) await query(`UPDATE settings SET value = jsonb_set(value, '{name}', '"Shared Safari Sri Lanka"') WHERE key='business' AND value->>'name'='Yala Wild Safaris'`);
+  // One time: the first five blog posts, each with a park photo as its cover. Editing or deleting them later sticks.
+  if (await once('secret:once-blog-v1')) {
+    const fs = require('fs'), path = require('path');
+    for (const p of require('../content/blog-seed')) {
+      if ((await query('SELECT 1 FROM blog_posts WHERE slug=$1', [p.slug])).rowCount) continue;
+      let cover = null;
+      try {
+        const data = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'assets', 'gallery', `${p.cover}.jpg`));
+        cover = (await query(`INSERT INTO site_images(kind, mime, data) VALUES('blog','image/jpeg',$1) RETURNING id`, [data])).rows[0].id;
+      } catch (e) { /* no photo: the post still goes up */ }
+      await query(`INSERT INTO blog_posts(slug,title,excerpt,body,category,cover_id,seo_title,seo_desc,author,published,published_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true, now() - make_interval(days => $10)) ON CONFLICT (slug) DO NOTHING`,
+        [p.slug, p.title, p.excerpt, p.body, p.category, cover, p.seoTitle, p.seoDesc, 'Our safari team', p.daysAgo]);
+    }
+  }
   if (await once('secret:once-packages-v1')) {
     await query(`INSERT INTO packages(id,name,tagline,badge,items,base,active,sort) VALUES
       ('budget','Budget','A seat on a shared safari jeep','',$1,true,true,1),
