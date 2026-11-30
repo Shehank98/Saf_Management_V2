@@ -79,12 +79,12 @@ async function load() {
   catch (e) {
     // Busy server or no signal: keep the ticket that is already on screen, or retry quietly. Only a real "not found" says so.
     if (e.status !== 404 && e.status !== 403) { if (!lastSig) { $('#root').innerHTML = `<div class="card locked"><h2>Loading your ticket…</h2><p class="muted">${e.status === 429 ? 'The server is busy.' : 'Check your internet connection.'} Trying again in a few seconds.</p></div>`; setTimeout(load, 5000) } return }
-    if (!lastSig) $('#root').innerHTML = `<div class="card locked"><div style="font-size:40px">🎟️</div><h2>Ticket not found</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="${CFG.privateOn ? '/booking' : '/'}">${CFG.privateOn ? 'Find my booking' : 'Back to the website'}</a></div>`; return }
+    if (!lastSig) $('#root').innerHTML = `<div class="card locked"><h2>Ticket not found</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="${CFG.privateOn ? '/booking' : '/'}">${CFG.privateOn ? 'Find my booking' : 'Back to the website'}</a></div>`; return }
   const sig = JSON.stringify(t); if (sig === lastSig) return; lastSig = sig;
   const s = SESS[t.ses] || Object.values(SESS)[0], shared = t.kind === 'shared';
   if (t.cur) fmt = n => fmtCur(n, t.cur);
   if (!t.ok) {
-    $('#root').innerHTML = `<div class="card locked"><div style="font-size:40px">⏳</div><h2>Ticket not ready yet</h2><p class="muted">${shared ? `Your shared jeep needs ${t.minSeats} paid seats before it runs (${t.paidSeats} so far). We'll email your ticket as soon as it's confirmed.` : `Booking <b>${esc(code)}</b> is ${t.rawStatus === 'REQUEST' ? 'waiting for confirmation' : 'not active'}. We'll email your ticket as soon as it's confirmed.`}</p><a class="btn primary" href="${shared ? '/s/' + esc(t.trip) : link('my-booking.html', { code, k: K }, false)}">${shared ? 'Back to the trip' : 'View booking'}</a></div>`; return;
+    $('#root').innerHTML = `<div class="card locked"><h2>Ticket not ready yet</h2><p class="muted">${shared ? `Your shared jeep needs ${t.minSeats} paid seats before it runs (${t.paidSeats} so far). We'll email your ticket as soon as it's confirmed.` : `Booking <b>${esc(code)}</b> is ${t.rawStatus === 'REQUEST' ? 'waiting for confirmation' : 'not active'}. We'll email your ticket as soon as it's confirmed.`}</p><a class="btn primary" href="${shared ? '/s/' + esc(t.trip) : link('my-booking.html', { code, k: K }, false)}">${shared ? 'Back to the trip' : 'View booking'}</a></div>`; return;
   }
   const started = shared ? t.started : t.rawStatus === 'STARTED' || t.rawStatus === 'COMPLETED', startedAt = t.startedAt;
   const rows = shared ? [['Safari', `Shared jeep · ${s.short}`], ['Date', shortDate(t.date)], ['Pickup', s.pickup], ['Seats', t.seats.join(', ')], ['Name', t.name], ['Trip', t.trip]]
@@ -122,14 +122,14 @@ function walletTicket(t, s0, shared, started, done, statusText, bal) {
   const plan = [['Day before', 'We email your driver\'s name and jeep number.'],
     pick != null ? [fmt12m(pick - 15), `Be ready at ${esc(where)}.`] : null,
     pick != null ? [fmt12m(pick), 'Pickup. Show this QR to your driver.'] : null,
-    start != null ? [fmt12m(start), `Into ${esc(L.name || 'the park')} 🐾`] : null,
+    start != null ? [fmt12m(start), `Into ${esc(L.name || 'the park')}`] : null,
     end != null ? [fmt12m(end), 'Safari ends, then back to your pickup point.'] : null].filter(Boolean);
   return `<div class="wt-wrap">
   <article class="wt" aria-label="Your e-ticket">
     <div class="wt-ph"><img src="${photo}" alt="${esc(L.name || 'Safari')}">
       <div class="wt-top"><img class="wt-logo" src="${esc(logo)}" alt=""><b>${esc(BRAND)}</b><span>${shortDate(t.date)}</span></div>
       <div class="wt-in">${tag}<h1>${esc(park)} · ${esc(s.short || 'Safari')}</h1></div></div>
-    ${pickupBanner(t, started)}${started && !done ? `<div class="onway"><span class="paw">🐾</span><div><b>Your safari is under way!</b><div class="small">Started ${esc(t.startedAt || '')} · back around ${esc(s.end ? fmt12m(to24(s.end)) : '')}</div></div></div>` : ''}
+    ${pickupBanner(t, started)}${started && !done ? `<div class="onway"><span class="paw" aria-hidden="true"></span><div><b>Your safari is under way!</b><div class="small">Started ${esc(t.startedAt || '')} · back around ${esc(s.end ? fmt12m(to24(s.end)) : '')}</div></div></div>` : ''}
     <div class="wt-f">${fields.join('')}</div>
     <div class="wt-qr"><div class="qrwrap qr">${qrSVG(ticketUrl())}</div><div class="code">${esc(code)}</div>
       <p class="wt-hint">${bal > 0 ? `Pay <b>${fmt(bal)}</b> at pickup · ` : ''}Show this QR to your driver</p></div>
@@ -137,7 +137,7 @@ function walletTicket(t, s0, shared, started, done, statusText, bal) {
   <aside class="wt-side">
     ${cdAt && cdAt > Date.now() ? `<div class="wt-cd" id="cd" aria-live="off"><span class="wt-k">Your pickup is in</span><div class="wt-cdg"><div><b id="cdD">00</b><span>days</span></div><div><b id="cdH">00</b><span>hours</span></div><div><b id="cdM">00</b><span>min</span></div><div><b id="cdS">00</b><span>sec</span></div></div></div>` : ''}
     ${!done ? `<div class="wt-plan"><h2>Safari day plan</h2><ol>${plan.map(([w, d]) => `<li><b>${w}</b><span>${d}</span></li>`).join('')}</ol></div>` : ''}
-    <div class="acts noprint"><button class="btn primary" id="dl">⬇ Save ticket</button>${shared ? `<a class="btn" target="_blank" rel="noopener" href="${calLink(t, s, L)}">📅 Calendar</a>` : `<a class="btn" href="${link('my-booking.html', { code, k: K }, false)}">Manage booking</a>`}${t.staff && !started ? '<button class="btn ok" id="ci" style="grid-column:1/-1">Check in this guest</button>' : ''}</div>
+    <div class="acts noprint"><button class="btn primary" id="dl">Save ticket</button>${shared ? `<a class="btn" target="_blank" rel="noopener" href="${calLink(t, s, L)}">Calendar</a>` : `<a class="btn" href="${link('my-booking.html', { code, k: K }, false)}">Manage booking</a>`}${t.staff && !started ? '<button class="btn ok" id="ci" style="grid-column:1/-1">Check in this guest</button>' : ''}</div>
     <p class="tiny muted noprint" style="text-align:center;margin:10px 0 0">No signal in the park? Save the picture now and show it from your photos.</p><div id="ciRes" class="noprint" style="margin-top:12px"></div>
   </aside></div>`;
 }

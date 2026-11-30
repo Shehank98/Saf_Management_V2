@@ -170,7 +170,7 @@ async function pickSeats() {
     const ms = left();
     if (ms <= 0) return `<div class="timer out" id="tm">Your seat lock ran out. <button class="lnk" id="rehold" style="font-weight:700">Keep my seats</button></div>`;
     const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60;
-    return `<div class="timer ${ms < 180000 ? 'low' : ''}" id="tm">🔒 Seats held for you for <b>${m}:${String(sec).padStart(2, '0')}</b></div>`;
+    return `<div class="timer ${ms < 180000 ? 'low' : ''}" id="tm">Seats held for you for <b>${m}:${String(sec).padStart(2, '0')}</b></div>`;
   }
   setInterval(() => { const t = $('#tm'); if (!t) return; const was = t.classList.contains('out'); t.outerHTML = timerHTML(); if (!was || left() > 0) wireTimer() }, 1000);
   function wireTimer() { const r = $('#rehold'); if (r) r.onclick = () => busy(r, async () => { for (const n of seatsSorted()) await hold(n, true); render() }) }
@@ -252,7 +252,7 @@ async function pickSeats() {
     ...(hasExtras ? [{ k: 'extras', ask: 'Would you like any extras?', ans: () => extrasText() || 'No extras, thanks', ok: () => !!f.extrasDone }] : []),
   ];
   const firstOpen = () => { const q = QS(); const i = q.findIndex(x => !x.ok()); return i < 0 ? q.length : i };
-  const BOT = '<i class="ch-av" aria-hidden="true">🐘</i>';
+  const BOT = '<i class="ch-av" aria-hidden="true"><img src="/icons/logo.png?v=2" alt=""></i>';
   function ticket() {
     const ss = seatsSorted(), t0 = String(s.time || '').split(' - ')[0];
     const from = f.pmode === 'office' && f.pmodeSet ? 'Our office' : f.hotel && f.km != null ? f.hotel : '';
@@ -271,15 +271,15 @@ async function pickSeats() {
     if (q.k === 'phone') return `<form class="ch-in" data-k="phone"><select class="inp ch-cc" id="fc" aria-label="Country code">${['+94', '+44', '+49', '+33', '+91', '+1', '+61', '+81', '+39', '+31', '+86', '+7', '+46', '+41'].map(c => `<option ${c === f.cc ? 'selected' : ''}>${c}</option>`).join('')}</select><input class="inp" id="fp" inputmode="tel" autocomplete="tel-national" placeholder="Mobile number" value="${esc(f.phone)}" aria-label="Mobile number"><button class="ch-send" aria-label="Send">↑</button></form>`;
     if (q.k === 'email') return `<form class="ch-in" data-k="email"><input class="inp" id="fe" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(f.email)}" aria-label="Email"><button class="ch-send" aria-label="Send">↑</button></form>`;
     if (q.k === 'pickup') {
-      if (f.pmode !== 'hotel' || !f.hotelOpen) return `<div class="ch-opts"><button type="button" class="ch-o" data-pm="hotel">🏨 From my hotel</button><button type="button" class="ch-o" data-pm="office">🏢 Meet at your office</button></div>`;
+      if (f.pmode !== 'hotel' || !f.hotelOpen) return `<div class="ch-opts"><button type="button" class="ch-o" data-pm="hotel">From my hotel</button><button type="button" class="ch-o" data-pm="office">Meet at your office</button></div>`;
       return `<div class="ch-hotel"><input class="inp" id="fh" value="${esc(f.hotel)}" placeholder="Hotel name" aria-label="Hotel name">
         <div class="msearch"><input class="inp" id="ps" placeholder="Search your hotel or town" autocomplete="off" aria-label="Search your hotel or town"><div class="mres" id="pr"></div></div>
         <div class="lmap" id="pmap"></div><button type="button" class="btn ghost sm" id="ploc" style="margin-top:8px">Use my location</button><p class="tiny muted" id="pinfo" style="margin:6px 0 0">${f.km != null ? esc(pinText()) : 'Search, or tap the map to drop a pin on your hotel.'}</p>
         <div class="ch-row"><button type="button" class="lnk" data-pm="office">Meet at the office instead</button><button type="button" class="btn primary sm" id="hotelOk">Use this hotel</button></div></div>`;
     }
     if (q.k === 'extras') return `<div class="ch-ex">
-      ${EXTRAS.meals ? `<label class="ch-meal"><span>🍱 Meal pack <small>+${fmt(MEAL_PRICE)} a seat</small></span><select class="inp" id="fm" aria-label="Meal pack">${[MEAL_NONE, ...MEAL_OPTS].map(o => `<option ${o === mealAll() ? 'selected' : ''}>${o}</option>`).join('')}${mealAll() === 'mixed' ? '<option selected>mixed</option>' : ''}</select></label>` : ''}
-      <div class="ch-opts">${EXTRAS.bino ? `<button type="button" class="ch-o ${f.bino ? 'on' : ''}" id="xb" aria-pressed="${f.bino}">🔭 ${esc(EXTRAS.bino.name)} <small>+${fmt(EXTRAS.bino.price)}</small></button>` : ''}${EXTRAS.guide ? `<button type="button" class="ch-o ${f.guide ? 'on' : ''}" id="xg" aria-pressed="${f.guide}">🧑‍🏫 ${esc(EXTRAS.guide.name)} <small>+${fmt(EXTRAS.guide.price)}</small></button>` : ''}</div>
+      ${EXTRAS.meals ? `<label class="ch-meal"><span>Meal pack <small>+${fmt(MEAL_PRICE)} a seat</small></span><select class="inp" id="fm" aria-label="Meal pack">${[MEAL_NONE, ...MEAL_OPTS].map(o => `<option ${o === mealAll() ? 'selected' : ''}>${o}</option>`).join('')}${mealAll() === 'mixed' ? '<option selected>mixed</option>' : ''}</select></label>` : ''}
+      <div class="ch-opts">${EXTRAS.bino ? `<button type="button" class="ch-o ${f.bino ? 'on' : ''}" id="xb" aria-pressed="${f.bino}">${esc(EXTRAS.bino.name)} <small>+${fmt(EXTRAS.bino.price)}</small></button>` : ''}${EXTRAS.guide ? `<button type="button" class="ch-o ${f.guide ? 'on' : ''}" id="xg" aria-pressed="${f.guide}">${esc(EXTRAS.guide.name)} <small>+${fmt(EXTRAS.guide.price)}</small></button>` : ''}</div>
       <button type="button" class="btn primary sm" id="exDone">${extrasText() ? 'Done' : 'No extras, thanks'}</button></div>`;
     return '';
   }
@@ -341,7 +341,7 @@ async function pickSeats() {
     ss.forEach(n => boxes += box('y', n, 'Your seat'));
     for (let i = count; i < maxSeats; i++) boxes += box('e', '', 'Free seat');
     const its = ss.length > 1 ? 'them' : 'it', seatW = ss.length > 1 ? 'seats' : 'seat';
-    const head = isOn ? (wasOn ? 'Your safari is on! 🎉' : 'You made it happen! 🎉') : online ? 'Almost there!' : 'Reserve your seat';
+    const head = isOn ? (wasOn ? 'Your safari is on!' : 'You made it happen!') : online ? 'Almost there!' : 'Reserve your seat';
     const sub = isOn
       ? (online ? (wasOn ? `This jeep is already going. Pay now to lock your ${seatW} in.` : `Your ${ss.length > 1 ? ss.length + ' seats' : 'seat'} (orange) complete${ss.length > 1 ? '' : 's'} the jeep. Pay now to lock ${its} in.`)
         : `This jeep is going ahead. Confirm your ${seatW} now and we will contact you to pay ${fmt(total())} before the safari.`)
@@ -367,7 +367,7 @@ async function pickSeats() {
         <div class="pm-tot"><span>${ss.length} seat${ss.length > 1 ? 's' : ''}${extras ? ' · ' + esc(extras) : ''}</span><b>${fmt(total())}</b>${f.pay === 'card' ? '' : `<small class="pm-later">${isOn ? 'to pay before the safari' : 'to pay when the jeep is confirmed'}</small>`}</div>
         <label class="pm-chk"><input type="checkbox" id="ft" ${f.terms ? 'checked' : ''}><span>I agree to the terms and cancellation policy <details class="pm-pol"><summary>Read</summary>${esc(policyText())}</details></span></label>
         <button type="button" class="pm-btn" id="payIn">${due ? `Pay ${fmt(due)} now →` : isOn ? `Confirm my ${seatW} →` : 'Reserve my seat free →'}</button>
-        <div class="pm-trust">🔒 ${f.pay === 'card' ? `Secure card page by ${esc((CFG.providers.find(x => x.id === f.provider) || {}).label || 'our payment partner')}` : 'Nothing to pay right now'} · full refund if the jeep doesn't run</div>
+        <div class="pm-trust">${f.pay === 'card' ? `Secure card page by ${esc((CFG.providers.find(x => x.id === f.provider) || {}).label || 'our payment partner')}` : 'Nothing to pay right now'} · full refund if the jeep doesn't run</div>
       </div></section>
       ${!isOn && need > 0 ? `<details class="howto"><summary>Not enough guests? You can still go</summary>${soloNote(need, need * trip.price, trip.cancelAt)}</details>` : ''}`;
   }

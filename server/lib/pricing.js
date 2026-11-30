@@ -49,7 +49,7 @@ function mealSummary(prefs, allergy) {
   const c = {};
   (prefs || []).filter(x => x !== 'No meal').forEach(x => { c[x] = (c[x] || 0) + 1; });
   const t = Object.entries(c).map(([k, v]) => `${v}× ${k}`).join(', ');
-  return t + (t && allergy ? ' · ⚠ ' + allergy : '');
+  return t + (t && allergy ? ' · Allergy: ' + allergy : '');
 }
 
 /** Extras for one shared-seat purchase (binoculars and guide are per group, the meal pack per seat). */

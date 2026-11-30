@@ -43,7 +43,8 @@ main.wrap{padding:24px 16px 60px;max-width:960px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .locked{text-align:center;padding:30px 20px}
 .onway{display:flex;gap:12px;align-items:center;background:var(--info-bg);color:var(--ink);padding:12px 20px;animation:fade .5s .3s both}
-.onway .paw{font-size:24px;animation:pawstep 1.2s ease-in-out infinite}
+.onway .paw{width:14px;height:14px;border-radius:50%;background:#3a6f34;box-shadow:0 0 0 0 rgba(58,111,52,.5);flex:none;animation:livedot 1.6s ease-out infinite}
+@keyframes livedot{0%{box-shadow:0 0 0 0 rgba(58,111,52,.5)}100%{box-shadow:0 0 0 12px rgba(58,111,52,0)}}
 @keyframes pawstep{50%{transform:translateY(-4px) rotate(-10deg)}}
 .pk{margin:12px 16px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
 .pk.nx{border:2px solid var(--info);background:var(--info-bg)}.pk.ok{background:var(--ok-bg);border-color:transparent}

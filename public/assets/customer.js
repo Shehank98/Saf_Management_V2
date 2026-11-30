@@ -21,7 +21,7 @@ function mealSummary(b) {
   if (!+b.meals) return '';
   const prefs = (b.mealPrefs && b.mealPrefs.length ? b.mealPrefs : Array(+b.guests || 1).fill('Non-veg')).filter(x => x !== MEAL_NONE), c = {};
   prefs.forEach(x => c[x] = (c[x] || 0) + 1);
-  return Object.entries(c).map(([k, v]) => v + '× ' + esc(k)).join(', ') + (b.allergy ? ' · ⚠ ' + esc(b.allergy) : '');
+  return Object.entries(c).map(([k, v]) => v + '× ' + esc(k)).join(', ') + (b.allergy ? ' · Allergy: ' + esc(b.allergy) : '');
 }
 
 /* Availability from the server, cached per month. */

@@ -7,7 +7,7 @@ const ticketHref = () => `${CFG.baseUrl}/t/${encodeURIComponent(code)}?k=${K}`;
 async function load() {
   let b;
   try { b = await GET(`/api/bookings/${encodeURIComponent(code)}?k=${encodeURIComponent(K)}`) }
-  catch (e) { $('#hero').innerHTML = `<div class="hour">🔎</div><h1>We couldn't find that booking</h1><p class="muted">${esc(e.message)}</p><a class="btn primary" href="/booking" style="margin-top:12px">Find my booking</a>`; $('.card.fade').remove(); return }
+  catch (e) { $('#hero').innerHTML = `<div class="hour"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div><h1>We couldn't find that booking</h1><p class="muted">${esc(e.message)}</p><a class="btn primary" href="/booking" style="margin-top:12px">Find my booking</a>`; $('.card.fade').remove(); return }
   if (b && b.cur) fmt = n => fmtCur(n, b.cur);
   paint(b);
   if (b.rawStatus === 'PENDING_PAYMENT' && !P.get('cancelled') && polls++ < 50) setTimeout(load, 2500);
@@ -19,8 +19,8 @@ function paint(b) {
   if (pending) {
     const cancelled = P.get('cancelled');
     $('#hero').innerHTML = cancelled
-      ? `<div class="hour">💳</div><h1>Payment not finished</h1><p class="muted" style="max-width:520px;margin:8px auto 0">No money was taken. We're holding your jeep for about <b>${b.holdLeftMin} more minutes</b>.</p><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn primary" id="retry">Try paying again</button><button class="btn" id="giveup">Cancel booking</button></div>`
-      : `<div class="hour">⏳</div><h1>Confirming your payment…</h1><p class="muted" style="max-width:520px;margin:8px auto 0">This usually takes a few seconds. Please don't close this page.</p>`;
+      ? `<div class="hour"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div><h1>Payment not finished</h1><p class="muted" style="max-width:520px;margin:8px auto 0">No money was taken. We're holding your jeep for about <b>${b.holdLeftMin} more minutes</b>.</p><div class="acts" style="justify-content:center;margin-top:14px"><button class="btn primary" id="retry">Try paying again</button><button class="btn" id="giveup">Cancel booking</button></div>`
+      : `<div class="hour"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h1>Confirming your payment…</h1><p class="muted" style="max-width:520px;margin:8px auto 0">This usually takes a few seconds. Please don't close this page.</p>`;
     const r = $('#retry'); if (r) r.onclick = () => busy(r, async () => { const j = await POST(`/api/bookings/${encodeURIComponent(code)}/pay`, { k: K }); location.href = j.checkoutUrl });
     const g = $('#giveup'); if (g) g.onclick = () => busy(g, async () => { await POST(`/api/bookings/${encodeURIComponent(code)}/cancel`, { k: K }); location.href = '/' });
   } else if (dead) {
@@ -28,7 +28,7 @@ function paint(b) {
   } else {
     $('#hero').innerHTML = confirmed
       ? `${TICK}<h1>You're booked, ${esc(first)}!</h1><p class="muted" style="max-width:520px;margin:8px auto 0">Your private jeep is confirmed. Your e-ticket with QR code is on its way to <b>${esc(b.email)}</b>.</p>`
-      : `<div class="hour">⏳</div><h1>Request sent, ${esc(first)}!</h1><p class="muted" style="max-width:520px;margin:8px auto 0">We'll confirm your jeep within about an hour. As soon as we do, your e-ticket with QR code is emailed to <b>${esc(b.email)}</b>.</p>`;
+      : `<div class="hour"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h1>Request sent, ${esc(first)}!</h1><p class="muted" style="max-width:520px;margin:8px auto 0">We'll confirm your jeep within about an hour. As soon as we do, your e-ticket with QR code is emailed to <b>${esc(b.email)}</b>.</p>`;
   }
   $('#code').textContent = b.code;
   const st = $('#status');

@@ -85,7 +85,7 @@ function toast(msg, ms = 2600) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t) }
   t.innerHTML = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), ms);
 }
-const toastErr = e => toast('⚠ ' + esc(e && e.message ? e.message : e), 4200);
+const toastErr = e => toast(esc(e && e.message ? e.message : e), 4200);
 function wireChrome() { $$('[data-theme-toggle]').forEach(b => b.onclick = toggleTheme) }
 
 /* Buttons that call the server: disable while busy so nothing is sent twice. */
