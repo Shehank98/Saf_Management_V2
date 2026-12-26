@@ -523,3 +523,8 @@ CREATE TABLE IF NOT EXISTS driver_notices (
   sent_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (key, code)
 );
+
+-- "Go alone": a guest who would otherwise be cancelled pays for the empty seats the jeep needs.
+-- Those seats are stored as PAID seats of the same booking code with solo=true (no passenger sits there).
+ALTER TABLE shared_seats ADD COLUMN IF NOT EXISTS solo boolean NOT NULL DEFAULT false;
+ALTER TABLE shared_trips ADD COLUMN IF NOT EXISTS solo_warned_at timestamptz;

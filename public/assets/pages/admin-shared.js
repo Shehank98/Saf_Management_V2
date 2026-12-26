@@ -138,6 +138,8 @@ function tOverview(t) {
     <h4 class="tph4">Seats <span class="muted">· tap a seat for the guest, or a free seat to add one</span></h4>${seatMapHTML(t)}
     ${t.guideWanted ? '<p class="small muted" style="margin-top:10px">🧭 A guest paid for a naturalist guide on this jeep.</p>' : ''}`;
 }
+/* "Go alone": empty seats this booking must pay for so the jeep reaches its minimum (0 = not needed). */
+const soloNeed = (t, unpaidMine) => ['Open', 'Payment links sent'].includes(status(t)) ? Math.max(0, t.minSeats - t.seats.filter(y => y.pay === 'Paid').length - unpaidMine) : 0;
 /* ---- Guests: every booking with everything the office needs ---- */
 function tGuests(t) {
   const bs = bookingsOf(t), free = Array.from({ length: t.seatsMax }, (_, i) => i + 1).filter(n => !t.seats.some(x => x.n === n && x.pay !== 'Refunded'));
@@ -149,12 +151,12 @@ function tGuests(t) {
   return `<div class="gtop"><span class="small muted">${bs.length} booking${bs.length === 1 ? '' : 's'} · ${t.seats.filter(x => x.pay !== 'Refunded').length} seat${t.seats.length === 1 ? '' : 's'} · ${free.length} free</span>${free.length && !isDone(t) ? `<button class="btn sm primary" id="addBtn">+ Add guest</button>` : ''}</div>${addForm}
     <div class="gl">${bs.map(b => {
       const grp = t.seats.filter(y => y.code === b.code), pend = grp.filter(y => y.pay !== 'Paid'), tot = grp.reduce((a, y) => a + (y.amount || 0), 0), meals = grp.filter(y => y.meal);
-      return `<details class="gb ${b.paid ? 'paid' : 'unpaid'}" ${TP.focus === b.code || bs.length <= 2 ? 'open' : ''} data-code="${esc(b.code)}"><summary><span class="gname">${esc(b.name)}</span><span class="gseats">${grp.map(y => `<i class="${y.pay === 'Paid' ? 'p' : 'r'}">${y.n}</i>`).join('')}</span><span class="tag ${b.paid ? 'ok' : 'warn'}">${b.paid ? 'Paid' : pend.length + ' unpaid'}</span><span class="gamt">${gm(tot, t)}</span></summary>
+      return `<details class="gb ${b.paid ? 'paid' : 'unpaid'}" ${TP.focus === b.code || bs.length <= 2 ? 'open' : ''} data-code="${esc(b.code)}"><summary><span class="gname">${esc(b.name)}</span><span class="gseats">${grp.map(y => `<i class="${y.pay === 'Paid' ? 'p' : 'r'}"${y.solo ? ' title="Empty seat, paid so the jeep can go" style="opacity:.55;border-style:dashed"' : ''}>${y.n}</i>`).join('')}</span>${grp.some(y => y.solo) ? '<span class="tag">Going alone</span>' : ''}<span class="tag ${b.paid ? 'ok' : 'warn'}">${b.paid ? 'Paid' : pend.length + ' unpaid'}</span><span class="gamt">${gm(tot, t)}</span></summary>
         <div class="gbody"><div class="gcontact"><a class="btn sm" href="tel:${esc(b.cc + b.phone)}">📞 Call</a><a class="btn sm ok" target="_blank" rel="noopener" href="${waHref(waNum(b.cc, b.phone), `Hi ${b.name.split(' ')[0]}! This is about your shared safari ${t.id} on ${nice(t.date)}.`)}">💬 WhatsApp</a>${b.email ? `<a class="btn sm" href="mailto:${esc(b.email)}">✉ Email</a>` : ''}<span class="small muted">${esc(b.cc)} ${esc(b.phone)}</span></div>
         <dl class="dl"><dt>Pickup</dt><dd>${b.hotel ? esc(b.hotel) + (b.pdist != null ? ` (${b.pdist} km)` : '') + (b.lat ? ` · <a href="https://maps.google.com/?q=${b.lat},${b.lng}" target="_blank" rel="noopener">map</a>` : '') : 'Meets at the office'}</dd>
         ${b.bino || b.guideReq ? `<dt>Extras</dt><dd>${[b.bino && 'Binoculars', b.guideReq && 'Naturalist guide'].filter(Boolean).join(', ')}</dd>` : ''}${meals.length ? `<dt>Meals</dt><dd>${meals.map(y => `Seat ${y.n}: ${esc(y.meal)}`).join('<br>')}</dd>` : ''}
         <dt>Payment</dt><dd>${b.paid ? `Paid by <b>${esc(b.payHow || 'card')}</b>${b.paidAt ? ' on ' + shortDate(b.paidAt) : ''}` : `<span class="tag warn">Not paid</span>${b.deadline ? ' · pay by ' + new Date(b.deadline).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}`}</dd></dl>
-        ${isDone(t) ? '' : `<div class="gact">${pend.length ? `<button class="btn ok" data-paid="${pend[0].n}">Mark ${pend.length > 1 ? 'all ' + pend.length + ' seats' : 'seat ' + pend[0].n} as paid (cash)</button>` : ''}${grp.map(y => `<button class="btn sm danger" data-rm="${y.n}">Remove seat ${y.n}</button>`).join('')}</div>`}</div></details>`;
+        ${isDone(t) ? '' : `<div class="gact">${soloNeed(t, pend.length) > 0 ? `<button class="btn primary" data-solo="${esc(b.code)}" title="The guest pays for the empty seats so the jeep goes ahead">Go alone: paid for ${soloNeed(t, pend.length)} empty seat${soloNeed(t, pend.length) > 1 ? 's' : ''}</button>` : ''}${pend.length ? `<button class="btn ok" data-paid="${pend[0].n}">Mark ${pend.length > 1 ? 'all ' + pend.length + ' seats' : 'seat ' + pend[0].n} as paid (cash)</button>` : ''}${grp.map(y => `<button class="btn sm danger" data-rm="${y.n}">Remove seat ${y.n}</button>`).join('')}</div>`}</div></details>`;
     }).join('') || '<div class="empty">No guests yet. Share the link or add a guest.</div>'}</div>`;
 }
 /* ---- Money: collected, waiting, partner costs ---- */
@@ -189,6 +191,12 @@ const wire = {
     const id = t.id, ab = $('#addBtn'), af = $('#addg'); if (ab) ab.onclick = () => { af.hidden = false; $('#gn').focus() }; const gc = $('#gcancel'); if (gc) gc.onclick = () => { af.hidden = !t.seats.length ? false : true };
     const ga = $('#ga'); if (ga) ga.onclick = async e => { if (!$('#gn').value.trim()) { $('#gn').classList.add('err'); $('#gn').focus(); return } if (await act(() => POST(`/api/admin/shared/${id}/seats/${$('#gseat').value}`, { name: $('#gn').value, phone: $('#gp').value, email: $('#ge').value, status: $('#gs').value }), 'Guest added', e.target)) refreshTrip({ tab: 'guests' }) };
     $$('#tpBody [data-paid]').forEach(b => b.onclick = async e => { if (await act(() => POST(`/api/admin/shared/${id}/seats/${b.dataset.paid}/paid`), 'Marked as paid · e-tickets go out once the trip has enough paid seats', e.target)) refreshTrip({ tab: TP.tab }) });
+    $$('#tpBody [data-solo]').forEach(b => b.onclick = async e => {
+      let q; try { q = await GET(`/api/admin/shared/${id}/solo-quote?code=${encodeURIComponent(b.dataset.solo)}`) } catch (err) { return toastErr(err) }
+      if (!q.need) return toast('This booking does not need to pay for empty seats.');
+      if (!confirm(`Go alone: the guest pays ${fmtCur(q.total, q.cur)} (${q.own ? 'own seats ' + fmtCur(q.own, q.cur) + ' + ' : ''}${q.need} empty seat${q.need > 1 ? 's' : ''} ${fmtCur(q.extra, q.cur)}) in cash or by bank.\n\nThe empty seats are marked paid, the jeep is confirmed and the e-ticket is emailed. Continue?`)) return;
+      if (await act(() => POST(`/api/admin/shared/${id}/go-alone`, { code: b.dataset.solo }), 'Going alone · jeep confirmed and e-ticket emailed', e.target)) refreshTrip({ tab: 'guests' });
+    });
     $$('#tpBody [data-rm]').forEach(b => b.onclick = async e => { if (!confirm(`Remove seat ${b.dataset.rm}? The seat becomes free again.`)) return; if (await act(() => DEL(`/api/admin/shared/${id}/seats/${b.dataset.rm}`), 'Guest removed · seat is free again', e.target)) refreshTrip({ tab: 'guests' }) });
     if (TP.focus) { const el = $(`#tpBody details[data-code="${CSS.escape(TP.focus)}"]`); if (el) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50) }
     if (TP.addSeat && af) setTimeout(() => $('#gn').focus(), 50);

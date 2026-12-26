@@ -104,7 +104,7 @@ async function sharedTrips(db, where = 'TRUE', params = []) {
       startedAt: t.started_at ? U.hhmm(t.started_at) : '', auto: !!t.auto, loc: t.location_id, tempDriver: tempMap[t.id] || null, cur: t.currency || 'LKR',
       fx: (seatMap[t.id] || []).length ? +(seatMap[t.id][0].fx) || 1 : 1,
       guideWanted: mine.some(s => s.has_guide && s.status !== 'REFUNDED'),
-      seats: mine.map(s => ({ n: s.seat_no, name: s.name, cc: s.phone_cc, phone: s.phone, email: s.email || '', pay: SEAT_PAY[s.status], meal: s.meal === 'NONE' ? '' : (pricing.MEAL_LABELS[s.meal] || ''), code: s.code, checkedIn: !!s.checked_in_at, deadline: s.pay_deadline, hotel: s.hotel_name || '', pdist: s.pickup_km == null ? null : +s.pickup_km, lat: s.pickup_lat, lng: s.pickup_lng, bino: s.has_bino, guideReq: s.has_guide, amount: s.amount, payHow: (payHow[s.code] || {}).how || '', paidAt: (payHow[s.code] || {}).at || '' })),
+      seats: mine.map(s => ({ n: s.seat_no, name: s.name, cc: s.phone_cc, phone: s.phone, email: s.email || '', pay: SEAT_PAY[s.status], meal: s.meal === 'NONE' ? '' : (pricing.MEAL_LABELS[s.meal] || ''), code: s.code, checkedIn: !!s.checked_in_at, deadline: s.pay_deadline, hotel: s.hotel_name || '', pdist: s.pickup_km == null ? null : +s.pickup_km, lat: s.pickup_lat, lng: s.pickup_lng, bino: s.has_bino, guideReq: s.has_guide, amount: s.amount, solo: !!s.solo, payHow: (payHow[s.code] || {}).how || '', paidAt: (payHow[s.code] || {}).at || '' })),
     };
   });
 }
@@ -162,7 +162,7 @@ async function trips(db, sinceDate, conf = null) {
     out.push({ code: b.code, kind: 'Private', date: b.date, ses: b.session_id, guests: b.guests, jeeps: 0, revenue, paid: b.paid, mealsN: 0, cam: 0, vendor: '', guide: '', name: b.lead_name + ' (cancelled, fee kept)', status: 'Cancelled', bookedOn: U.dateOf(b.cancelled_at || b.created_at), cost: zero, profit: revenue });
   }
   const ts = (await db.query(`SELECT t.*, COALESCE((SELECT ROUND(SUM(amount * fx)) FROM shared_seats s WHERE s.trip_id=t.id AND s.status='PAID'),0)::int AS revenue,
-      (SELECT COUNT(*)::int FROM shared_seats s WHERE s.trip_id=t.id AND s.status='PAID') AS n FROM shared_trips t WHERE t.status IN ('STARTED','COMPLETED') AND t.date >= $1`, [sinceDate])).rows;
+      (SELECT COUNT(*)::int FROM shared_seats s WHERE s.trip_id=t.id AND s.status='PAID' AND NOT s.solo) AS n FROM shared_trips t WHERE t.status IN ('STARTED','COMPLETED') AND t.date >= $1`, [sinceDate])).rows;
   for (const t of ts) {
     const c = costOf(t.id);
     out.push({ code: t.id, kind: 'Shared', date: t.date, ses: t.session_id, guests: t.n, jeeps: 1, revenue: t.revenue, paid: t.revenue, mealsN: c.mealsN, cam: 0, vendor: c.vendor, guide: c.guide, name: t.n + ' guests', status: t.status === 'STARTED' ? 'Started' : 'Completed', cost: c.cost, profit: t.revenue - c.cost.total });

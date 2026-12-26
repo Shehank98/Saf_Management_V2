@@ -372,6 +372,65 @@ test('shared trip: cancelling at the deadline refunds paid seats and offers a pr
   assert.equal((await api('GET', `/api/shared/${id}`)).status, 404, 'link now says it is not valid');
 });
 
+test('go alone: a guest left alone is emailed before the deadline, pays for the empty seats online, and the jeep goes ahead', async () => {
+  const date = U.addDays(U.todayStr(), 8);
+  const id = (await admin('POST', '/api/admin/shared', { date, ses: 'morning' })).json.id;
+  const r = await api('POST', `/api/shared/${id}/seats`, { seats: [1], name: 'Lone Ranger', cc: '+94', phone: '775550001', email: 'lone@x.com', pay: 'later' });
+  assert.equal(r.status, 201);
+  const { code, k } = r.json;
+  const { JOBS } = require('../server/jobs');
+  // not yet inside the warning window: nothing is sent
+  await JOBS['shared-solo-warn']();
+  assert.equal((await emails('cust_shared_solo')).length, 0);
+  await query(`UPDATE shared_trips SET auto_cancel_at = now() + interval '2 hours' WHERE id=$1`, [id]);
+  await JOBS['shared-solo-warn']();
+  await JOBS['shared-solo-warn']();
+  const warn = (await emails('cust_shared_solo')).filter(e => e.entity_id === id);
+  assert.equal(warn.length, 1, 'warned once');
+  assert.equal(warn[0].to_addr, 'lone@x.com');
+  assert.match(warn[0].html, /3 empty seats/); assert.match(warn[0].html, /LKR 30,000/);
+  assert.match(warn[0].html, new RegExp(`/s/${id}\\?solo=${code}`));
+  // the go-alone page knows the price
+  const q = (await api('GET', `/api/shared/${id}/solo?code=${code}&k=${k}`)).json;
+  assert.deepEqual([q.need, q.own, q.extra, q.total, q.possible], [3, 7500, 22500, 30000, true]);
+  assert.equal((await api('GET', `/api/shared/${id}/solo?code=${code}&k=bad`)).status, 403, 'needs the signed link');
+  // pay online
+  const pay = await api('POST', `/api/shared/${id}/solo-pay`, { code, k });
+  assert.equal(pay.status, 200);
+  await api('POST', `/api/payments/mock/${pay.json.checkoutUrl.split('/').pop()}`, { outcome: 'success' });
+  const seats = (await query(`SELECT seat_no, status, solo FROM shared_seats WHERE trip_id=$1 AND status='PAID' ORDER BY seat_no`, [id])).rows;
+  assert.equal(seats.length, 4, 'own seat + 3 empty seats are paid');
+  assert.equal(seats.filter(x => x.solo).length, 3);
+  assert.equal((await query(`SELECT status FROM shared_trips WHERE id=$1`, [id])).rows[0].status, 'CONFIRMED');
+  assert.ok((await emails('cust_shared_ticket')).some(e => e.to_addr === 'lone@x.com'), 'e-ticket emailed');
+  // the deadline passes: the jeep is not cancelled
+  await query(`UPDATE shared_trips SET auto_cancel_at = now() - interval '1 hour' WHERE id=$1`, [id]);
+  await JOBS['shared-autocancel']();
+  assert.equal((await query(`SELECT status FROM shared_trips WHERE id=$1`, [id])).rows[0].status, 'CONFIRMED');
+  // the office sees the empty seats for what they are
+  const t = (await admin('GET', '/api/admin/data')).json.shared.find(x => x.id === id);
+  assert.equal(t.seats.filter(x => x.solo).length, 3);
+  // nothing more to pay now
+  assert.equal((await api('GET', `/api/shared/${id}/solo?code=${code}&k=${k}`)).json.possible, false);
+});
+
+test('go alone: the office records a cash go-alone payment and the jeep is confirmed', async () => {
+  const date = U.addDays(U.todayStr(), 11);
+  const id = (await admin('POST', '/api/admin/shared', { date, ses: 'morning' })).json.id;
+  const a = await api('POST', `/api/shared/${id}/seats`, { seats: [2, 3], name: 'Two Friends', cc: '+94', phone: '775550002', email: 'two@x.com', pay: 'later' });
+  const q = (await admin('GET', `/api/admin/shared/${id}/solo-quote?code=${a.json.code}`)).json;
+  assert.deepEqual([q.need, q.own, q.total], [2, 15000, 30000]);
+  assert.equal((await api('POST', `/api/admin/shared/${id}/go-alone`, { code: a.json.code })).status, 401, 'staff only');
+  const out = await admin('POST', `/api/admin/shared/${id}/go-alone`, { code: a.json.code });
+  assert.equal(out.status, 200); assert.equal(out.json.total, 30000);
+  assert.equal((await query(`SELECT status FROM shared_trips WHERE id=$1`, [id])).rows[0].status, 'CONFIRMED');
+  const cash = (await query(`SELECT amount, method, status FROM payments WHERE trip_id=$1 AND provider='manual'`, [id])).rows;
+  assert.deepEqual(cash.map(x => [x.amount, x.method, x.status]), [[30000, 'CASH', 'SUCCEEDED']]);
+  // the driver's list shows 2 people, not 4 seats
+  assert.equal((await query(`SELECT COUNT(*)::int n FROM shared_seats WHERE trip_id=$1 AND status='PAID' AND NOT solo`, [id])).rows[0].n, 2);
+  assert.equal((await admin('POST', `/api/admin/shared/${id}/go-alone`, { code: a.json.code })).status, 409, 'cannot pay twice');
+});
+
 test('partner application: documents are stored privately and the office is emailed', async () => {
   const fd = new FormData();
   Object.entries({ type: 'Tracker / guide', name: 'Hasini Kumari', nic: '199012345678', phone: '+94 71 885 6061', email: 'hasini@x.lk', area: 'Kirinda', lic: 'GL-1234', exp: '5', bank: 'HNB', accName: 'H Kumari', accNo: '123456789', langs: 'Sinhala,English', password: 'hasini-pass-1' }).forEach(([k, v]) => fd.append(k, v));

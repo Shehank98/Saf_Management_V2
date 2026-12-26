@@ -303,6 +303,7 @@ async function applySeatPayment(db, pay) {
   const conf = await settings.load();
   const base = settings.baseUrl(conf);
   const t = (await db.query('SELECT * FROM shared_trips WHERE id=$1 FOR UPDATE', [pay.trip_id])).rows[0];
+  if (pay.meta && pay.meta.solo) return applySolo(db, t, pay, pay.provider);
   let seats = (await db.query(`SELECT * FROM shared_seats WHERE trip_id=$1 AND code=$2 ORDER BY seat_no`, [pay.trip_id, pay.seat_code])).rows;
   const live_ = seats.filter(s => ['RESERVED', 'PAYMENT_PENDING'].includes(s.status));
   const released = seats.filter(s => s.status === 'RELEASED');
@@ -421,6 +422,128 @@ async function autoCancel() {
   return n;
 }
 
+/* ---------------- Go alone ----------------
+   If too few guests join, a guest can still go: they pay for their own seats plus the empty seats the jeep
+   needs to run. The empty seats become PAID seats of the same booking code (solo=true, nobody sits there),
+   so the jeep reaches its minimum, confirms and e-tickets go out as normal. */
+
+/** What a guest (booking code) would pay to go alone right now. */
+async function soloQuote(db, t, code) {
+  const seats = await activeSeats(db, t.id);
+  const mine = seats.filter(s => s.code === code);
+  const paid = seats.filter(s => s.status === 'PAID').length;
+  const myUnpaid = mine.filter(s => s.status !== 'PAID');
+  const need = Math.max(0, t.min_seats - paid - myUnpaid.length);
+  const own = myUnpaid.reduce((a, s) => a + s.amount, 0);
+  return { need, free: t.seats - seats.length, own, ownSeats: myUnpaid.map(s => s.seat_no), seats: mine.map(s => s.seat_no), price: t.seat_price, extra: need * t.seat_price, total: own + need * t.seat_price, cur: t.currency || 'LKR', cancelAt: t.auto_cancel_at, mine };
+}
+const SOLO_OPEN = ['OPEN', 'LINKS_SENT'];
+function soloCheck(t, q) {
+  if (!t || !SOLO_OPEN.includes(t.status)) throw U.conflict(t && ['CONFIRMED', 'FULL'].includes(t.status) ? 'This jeep already has enough guests, so it is going ahead.' : 'This trip is closed.');
+  if (!q.mine.length) throw U.notFound('Those seats are no longer held.');
+  if (!q.need) throw U.conflict('Paying for your own seats is enough for this jeep to go ahead.');
+  if (q.need > q.free) throw U.conflict('Other guests are holding seats on this jeep. Please contact us and we will sort it out.');
+}
+
+/** Turn `n` empty seats into PAID solo seats for this booking code. Returns the seat numbers. */
+async function fillSoloSeats(db, t, first, n) {
+  const taken = new Set((await activeSeats(db, t.id)).map(s => s.seat_no));
+  const held = new Set((await db.query(`SELECT seat_no FROM seat_holds WHERE trip_id=$1 AND expires_at > now()`, [t.id])).rows.map(r => r.seat_no));
+  const free = [];
+  for (let i = 1; i <= t.seats; i++) if (!taken.has(i)) free.push(i);
+  free.sort((a, b) => (held.has(a) - held.has(b)) || a - b); // seats nobody is looking at first
+  const pick = free.slice(0, n);
+  for (const no of pick) {
+    await db.query(`INSERT INTO shared_seats(trip_id, seat_no, code, name, phone_cc, phone, email, hotel_name, pay_option, amount, status, solo, created_by, currency, fx)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,'NOW',$9,'PAID',true,'SOLO',$10,$11)`,
+      [t.id, no, first.code, first.name, first.phone_cc, first.phone, first.email, first.hotel_name, t.seat_price, first.currency || 'LKR', first.fx || 1]);
+  }
+  if (pick.length) await db.query(`DELETE FROM seat_holds WHERE trip_id=$1 AND seat_no = ANY($2)`, [t.id, pick]).catch(() => {});
+  return pick;
+}
+
+/** Guest pays online to go alone. Returns { payment, info } like startPayment. */
+async function startSoloPayment(tripId, code, k, providerId) {
+  if (!secrets.verify(code, k)) throw U.forbidden('This payment link is not valid.');
+  return tx(async db => {
+    const t = (await db.query('SELECT * FROM shared_trips WHERE id=$1 FOR UPDATE', [U.normCode(tripId)])).rows[0];
+    const q = t ? await soloQuote(db, t, code) : null;
+    soloCheck(t, q || { mine: [] });
+    await db.query(`UPDATE shared_seats SET pay_deadline = GREATEST(COALESCE(pay_deadline, now()), now() + interval '${HOLD_MIN} minutes') WHERE trip_id=$1 AND code=$2 AND status='PAYMENT_PENDING'`, [t.id, code]);
+    const payment = await paymentsSvc.createPending(db, { providerId, tripId: t.id, seatCode: code, amount: q.total, kind: 'FULL', meta: { solo: q.need } });
+    const f = q.mine[0];
+    return { payment, info: { trip: t, name: f.name, email: f.email || '', phone: f.phone_cc + f.phone } };
+  });
+}
+
+/** A confirmed go-alone payment (online or cash): pay the guest's own seats, add the empty seats, confirm the jeep. */
+async function applySolo(db, t, pay, method) {
+  const seats = (await db.query(`SELECT * FROM shared_seats WHERE trip_id=$1 AND code=$2 ORDER BY seat_no`, [t.id, pay.seat_code])).rows;
+  const mine = seats.filter(s => ['RESERVED', 'PAYMENT_PENDING', 'PAID'].includes(s.status));
+  if (!mine.length || !SOLO_OPEN.concat(['CONFIRMED', 'FULL']).includes(t.status)) {
+    const plan = await paymentsSvc.planRefund(db, { seatCode: pay.seat_code }, pay.amount);
+    await activity.log(db, 'trip', t.id, `Go-alone payment ${U.fmtMoney(pay.amount, pay.currency)} from ${pay.seat_code} arrived but the trip is closed: refund started`, method);
+    db.after(() => paymentsSvc.settleRefunds(plan));
+    return;
+  }
+  const own = mine.filter(s => s.status !== 'PAID');
+  if (own.length) await db.query(`UPDATE shared_seats SET status='PAID', pay_deadline=NULL WHERE id = ANY($1)`, [own.map(s => s.id)]);
+  const paidNow = (await activeSeats(db, t.id)).filter(s => s.status === 'PAID').length;
+  const want = Math.max(0, t.min_seats - paidNow), asked = +((pay.meta && pay.meta.solo) || 0);
+  const added = await fillSoloSeats(db, t, mine[0], Math.min(want, asked));
+  // Someone else joined in the meantime (or seats ran out): give back what was paid for seats we did not need.
+  const unused = asked - added.length;
+  if (unused > 0) {
+    const plan = await paymentsSvc.planRefund(db, { seatCode: pay.seat_code }, unused * t.seat_price);
+    db.after(() => paymentsSvc.settleRefunds(plan));
+  }
+  await activity.log(db, 'trip', t.id, `${mine[0].name} paid ${U.fmtMoney(pay.amount, pay.currency)} to go alone${added.length ? ` · empty seat${added.length > 1 ? 's' : ''} ${added.join(', ')} paid` : ''}${unused > 0 ? ` · ${unused} seat${unused > 1 ? 's' : ''} not needed, refund started` : ''}`, method);
+  await evaluate(db, t.id);
+}
+
+/** Office: the guest paid the go-alone amount in cash or by bank transfer. */
+async function goAloneManual(tripId, code, actor) {
+  return tx(async db => {
+    const t = (await db.query('SELECT * FROM shared_trips WHERE id=$1 FOR UPDATE', [U.normCode(tripId)])).rows[0];
+    code = U.normCode(code);
+    const q = t ? await soloQuote(db, t, code) : null;
+    soloCheck(t, q || { mine: [] });
+    const pay = (await db.query(`INSERT INTO payments(trip_id, seat_code, provider, amount, kind, method, status, completed_at, meta) VALUES($1,$2,'manual',$3,'FULL','CASH','SUCCEEDED',now(),$4) RETURNING *`,
+      [t.id, code, q.total, JSON.stringify({ solo: q.need, by: actor })])).rows[0];
+    await applySolo(db, t, { ...pay, currency: t.currency || 'LKR' }, actor);
+    return { total: q.total, need: q.need };
+  });
+}
+
+/** Before the cancel deadline: email every guest of a jeep that is still short, with the go-alone price and a pay link. */
+async function soloWarn() {
+  const conf = await settings.load(), base = settings.baseUrl(conf);
+  const hours = Math.max(1, +((conf.shared || {}).soloWarnH) || 12);
+  const due = (await query(`SELECT id FROM shared_trips WHERE status IN ('OPEN','LINKS_SENT') AND solo_warned_at IS NULL
+      AND auto_cancel_at > now() AND auto_cancel_at <= now() + make_interval(hours => $1)`, [hours])).rows;
+  let sent = 0;
+  for (const { id } of due) {
+    await tx(async db => {
+      const t = (await db.query('SELECT * FROM shared_trips WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!t || t.solo_warned_at || !SOLO_OPEN.includes(t.status)) return;
+      const seats = await activeSeats(db, t.id);
+      const session = sesOf(conf, t);
+      let n = 0;
+      for (const [code, grp] of groupBy(seats)) {
+        const q = await soloQuote(db, t, code);
+        if (!q.need || q.need > q.free || !grp[0].email) continue;
+        const k = secrets.sign(code);
+        await notify.send(db, 'cust_shared_solo', T.cust_shared_solo({ trip: t, session, name: grp[0].name, q, payUrl: `${base}/s/${t.id}?solo=${encodeURIComponent(code)}&k=${encodeURIComponent(k)}`, online: require('../payments').enabled().length > 0 }, { conf, base }), { to: grp[0].email, entity: 'trip', entityId: t.id });
+        n++;
+      }
+      await db.query('UPDATE shared_trips SET solo_warned_at=now() WHERE id=$1', [t.id]);
+      if (n) await activity.log(db, 'trip', t.id, `Not enough guests yet: ${n} guest${n > 1 ? 's' : ''} offered to go alone before the deadline`, 'System');
+      sent += n;
+    });
+  }
+  return sent;
+}
+
 /* ---------------- Office actions ---------------- */
 async function addGuest(tripId, seatNo, { name, phone, email, status }, actor) {
   seatNo = U.int(seatNo, 0);
@@ -514,4 +637,4 @@ async function assignPartners(tripId, { jeep, guide, meals }, actor) {
   });
 }
 
-module.exports = { soloOffer, holdSeat, liveHolds, ensureOpenJeep, openJeep, createTrip, publicView, evaluate, takeSeats, applySeatPayment, payLinkInfo, startPayment, releaseExpired, cancelTrip, autoCancel, addGuest, markPaid, removeGuest, remind, assignPartners, activeSeats, groupBy, payUrl };
+module.exports = { soloQuote, startSoloPayment, goAloneManual, soloWarn, soloOffer, holdSeat, liveHolds, ensureOpenJeep, openJeep, createTrip, publicView, evaluate, takeSeats, applySeatPayment, payLinkInfo, startPayment, releaseExpired, cancelTrip, autoCancel, addGuest, markPaid, removeGuest, remind, assignPartners, activeSeats, groupBy, payUrl };

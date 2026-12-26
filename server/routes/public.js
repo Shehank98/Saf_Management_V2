@@ -314,10 +314,9 @@ r.get('/shared/:id/purchase', limits.poll, U.wrap(async (req, res) => {
   const code = U.normCode(req.query.code);
   const info = await shared.payLinkInfo(req.params.id, code, String(req.query.k || '')).catch(e => { if (e.status === 404) return null; throw e; });
   if (!info) return res.json({ gone: true });
-  if (!info.alreadyPaid) {
-    const pays = (await query(`SELECT * FROM payments WHERE seat_code=$1 AND status='PENDING' ORDER BY id DESC LIMIT 3`, [code])).rows;
-    for (const p of pays) await paymentsSvc.reconcile(p);
-  }
+  // (also when the seats were already paid: a pending "go alone" payment may be waiting)
+  const pays = (await query(`SELECT * FROM payments WHERE seat_code=$1 AND status='PENDING' ORDER BY id DESC LIMIT 3`, [code])).rows;
+  for (const p of pays) await paymentsSvc.reconcile(p);
   const fresh = await shared.payLinkInfo(req.params.id, code, String(req.query.k || '')).catch(() => info);
   const conf = await settings.load();
   res.set('Cache-Control', 'no-store').json({
@@ -335,6 +334,32 @@ r.post('/shared/:id/pay', limits.booking, U.wrap(async (req, res) => {
   const base = await siteUrl(), code = U.normCode(req.body.code), k = secrets.sign(code);
   const url = await paymentsSvc.launch(payment, {
     description: `Shared safari ${info.trip.id}`, successUrl: `${base}/s/${info.trip.id}?done=${code}&k=${k}`, cancelUrl: `${base}/s/${info.trip.id}?pay=${code}&k=${k}`,
+    customer: { name: info.name, email: info.email, phone: info.phone },
+  });
+  res.json({ checkoutUrl: url });
+}));
+
+/* ---------------- Go alone (the jeep is short of guests) ---------------- */
+r.get('/shared/:id/solo', limits.poll, U.wrap(async (req, res) => {
+  const code = U.normCode(req.query.code);
+  if (!secrets.verify(code, String(req.query.k || ''))) throw U.forbidden('This link is not valid.');
+  const t = (await query('SELECT * FROM shared_trips WHERE id=$1', [U.normCode(req.params.id)])).rows[0];
+  if (!t) throw U.notFound('Trip not found');
+  const q = await shared.soloQuote({ query }, t, code);
+  if (!q.mine.length) throw U.notFound('Those seats are no longer held.');
+  res.set('Cache-Control', 'no-store').json({ code, name: q.mine[0].name, status: t.status, date: t.date, ses: t.session_id, loc: t.location_id, cur: q.cur, minSeats: t.min_seats,
+    seats: q.seats, ownSeats: q.ownSeats, own: q.own, need: q.need, price: q.price, extra: q.extra, total: q.total, possible: q.need > 0 && q.need <= q.free && ['OPEN', 'LINKS_SENT'].includes(t.status), cancelAt: t.auto_cancel_at, k: secrets.sign(code) });
+}));
+
+r.post('/shared/:id/solo-pay', limits.booking, U.wrap(async (req, res) => {
+  const enabled = providers.enabled();
+  const providerId = req.body.provider || (enabled[0] && enabled[0].id);
+  if (!providerId || !enabled.find(p => p.id === providerId)) throw U.bad('Online payment is not available right now. Please contact us to pay.');
+  const code = U.normCode(req.body.code);
+  const { payment, info } = await shared.startSoloPayment(req.params.id, code, String(req.body.k || ''), providerId);
+  const base = await siteUrl(), k = secrets.sign(code);
+  const url = await paymentsSvc.launch(payment, {
+    description: `Shared safari ${info.trip.id} (go alone)`, successUrl: `${base}/s/${info.trip.id}?done=${code}&k=${k}`, cancelUrl: `${base}/s/${info.trip.id}?solo=${code}&k=${k}`,
     customer: { name: info.name, email: info.email, phone: info.phone },
   });
   res.json({ checkoutUrl: url });
@@ -358,7 +383,7 @@ r.get('/drive/:token', limits.poll, U.wrap(async (req, res) => {
     const b = t.row;
     guests = [{ name: b.lead_name, phone: `${b.phone_cc} ${b.phone}`.trim(), people: b.guests, pickup: b.pickup_mode === 'HOTEL' ? (b.hotel_name || 'Hotel') : 'Office', lat: b.pickup_lat, lng: b.pickup_lng, collect: Math.max(0, b.total - b.paid) }];
   } else {
-    const seats = (await query(`SELECT * FROM shared_seats WHERE trip_id=$1 AND status='PAID' ORDER BY seat_no`, [t.key])).rows;
+    const seats = (await query(`SELECT * FROM shared_seats WHERE trip_id=$1 AND status='PAID' AND NOT solo ORDER BY seat_no`, [t.key])).rows;
     const by = new Map(); seats.forEach(x => { if (!by.has(x.code)) by.set(x.code, { name: x.name, phone: `${x.phone_cc} ${x.phone}`.trim(), seats: [], pickup: x.hotel_name || 'Office', lat: x.pickup_lat, lng: x.pickup_lng, collect: 0 }); by.get(x.code).seats.push(x.seat_no); });
     guests = [...by.values()].map(g => ({ ...g, people: g.seats.length }));
   }

@@ -18,7 +18,7 @@ const DEFAULTS = {
   policy: [[48, 100], [24, 50], [0, 0]],
   content: {},
   branding: { logoId: null, faviconId: null, heroMode: 'image', heroImageId: null, heroOverlay: 0.4, v: 2 },
-  shared: { seats: 6, minSeats: 4, payWindowH: 24, autoCancelH: 24, allowLater: true, privateUpgrade: true },
+  shared: { seats: 6, minSeats: 4, payWindowH: 24, autoCancelH: 24, allowLater: true, privateUpgrade: true, soloWarnH: 12 },
   // currency = what guests see and pay in (LKR or USD); usdRate = LKR per 1 USD, used to report everything in LKR.
   payments: { deposit: 0.3, allowFull: true, allowLater: true, currency: 'LKR', usdRate: 300 },
   costs: { jeepFee: { morning: 12000, evening: 12000, full: 22000 }, guideFee: { morning: 4000, evening: 4000, full: 7000 }, mealCost: 900, camCost: 1500 },

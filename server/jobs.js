@@ -56,6 +56,7 @@ async function dailySummary() {
 const JOBS = {
   'release-seats': async () => ({ seats: await shared.releaseExpired(), holds: await bookings.expireHolds() }),
   'shared-autocancel': async () => ({ cancelled: await shared.autoCancel() }),
+  'shared-solo-warn': async () => ({ offered: await shared.soloWarn() }),
   'reminders': async () => ({ sent: await reminders() }),
   'complete-trips': async () => ({ completed: await trips.autoComplete() }),
   'daily-summary': async () => ({ sent: await dailySummary() }),
@@ -63,7 +64,7 @@ const JOBS = {
 };
 
 // Internal scheduler: name -> every N seconds.
-const SCHEDULE = [['outbox', 20], ['release-seats', 60], ['shared-autocancel', 600], ['complete-trips', 600], ['reminders', 900], ['daily-summary', 900]];
+const SCHEDULE = [['outbox', 20], ['release-seats', 60], ['shared-autocancel', 600], ['shared-solo-warn', 600], ['complete-trips', 600], ['reminders', 900], ['daily-summary', 900]];
 
 function start() {
   if (config.disableScheduler) { console.log('[jobs] internal scheduler disabled'); return; }

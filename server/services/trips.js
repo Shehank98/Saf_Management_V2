@@ -159,7 +159,8 @@ async function checkinShared(s0, { force, preview, actor, conf, today }) {
   if (!seats.length) return bad('✕ Seat released', `The seats on ${s0.code} are no longer held.`);
   if (seats.some(s => s.status !== 'PAID')) return bad('! Not paid yet', `${s0.name} has not paid for seat ${seats.map(s => s.seat_no).join(', ')}. Collect payment first, or ask the office to mark it paid.`);
   if (t0.status === 'COMPLETED') return bad('! Already completed', `This safari finished on ${U.shortDate(t0.date)}.`);
-  const info = (startedAt, at) => ({ code: s0.code, name: s0.name, guests: seats.length, sessionName: 'Shared · ' + session.name, email: s0.email, balance: 0, startedAt, kind: 'Shared', seats: seats.map(s => s.seat_no), checkedInAt: at });
+  const people = seats.filter(s => !s.solo); // seats paid to "go alone" carry nobody
+  const info = (startedAt, at) => ({ code: s0.code, name: s0.name, guests: people.length || 1, sessionName: 'Shared · ' + session.name, email: s0.email, balance: 0, startedAt, kind: 'Shared', seats: people.map(s => s.seat_no), checkedInAt: at });
   if (seats.every(s => s.checked_in_at)) return warn('Already checked in', `${s0.name} (seat ${seats.map(s => s.seat_no).join(', ')}) is already on board.`, { info: info(t0.started_at ? U.hhmm(t0.started_at) : null) });
   const drv0 = await currentDriver('shared_trip_id', t0.id);
   const blocked = startBlock(actor, drv0);
@@ -229,7 +230,7 @@ async function pickupRun(db, tripId) {
   const by = new Map();
   for (const x of seats) {
     if (!by.has(x.code)) by.set(x.code, { code: x.code, name: x.name, phone: `${x.phone_cc} ${x.phone}`.trim(), seats: [], hotel: x.hotel_name || '', lat: x.pickup_lat, lng: x.pickup_lng, km: x.pickup_km == null ? null : +x.pickup_km, boarded: true, boardedAt: 0 });
-    const g = by.get(x.code); g.seats.push(x.seat_no); if (!x.checked_in_at) g.boarded = false; else g.boardedAt = Math.max(g.boardedAt, new Date(x.checked_in_at).getTime());
+    const g = by.get(x.code); if (!x.solo) g.seats.push(x.seat_no); if (!x.checked_in_at) g.boarded = false; else g.boardedAt = Math.max(g.boardedAt, new Date(x.checked_in_at).getTime());
   }
   const base = L ? { lat: L.lat, lng: L.lng, name: L.name, office: L.office } : null;
   const fresh = t.drv_at && t.drv_lat != null && Date.now() - new Date(t.drv_at).getTime() < 30 * 60e3;
@@ -316,7 +317,7 @@ async function startShared(tripId, actor, { force = false } = {}) {
     db.after(async () => {
       if (startedNow) {
         await tx(c2 => notify.sharedStarted(c2, cur, { startedAt: U.hhmm(cur.started_at) }));
-        const guests = (await query(`SELECT COUNT(*)::int n FROM shared_seats WHERE trip_id=$1 AND status='PAID'`, [t.id])).rows[0].n;
+        const guests = (await query(`SELECT COUNT(*)::int n FROM shared_seats WHERE trip_id=$1 AND status='PAID' AND NOT solo`, [t.id])).rows[0].n;
         await tx(async c2 => notify.send(c2, 'admin_started', T.admin_started({ code: t.id, guestText: `Shared trip · ${guests} guests`, by: actor.name, startedAt: U.hhmm(cur.started_at), collect: null, isShared: true }, await notify.ctx()), { to: await notify.toCompany(), entity: 'trip', entityId: t.id }));
       }
       live.publish('started', { code: t.id, name: s0.name, at: U.hhmm(cur.started_at), by: actor.name, shared: true });

@@ -180,6 +180,13 @@ r.put('/trips/:code/costs', staff, U.wrap(async (req, res) => res.json({ ok: tru
 r.post('/shared/:id/cancel', staff, U.wrap(async (req, res) => { await shared.cancelTrip(req.params.id, { actor: who(req), reason: 'cancelled by office' }); res.json({ ok: true }); }));
 r.post('/shared/:id/remind', staff, U.wrap(async (req, res) => res.json({ ok: true, sent: await shared.remind(req.params.id, who(req)) })));
 r.post('/shared/:id/seats/:n', staff, U.wrap(async (req, res) => { await shared.addGuest(req.params.id, req.params.n, req.body, who(req)); res.json({ ok: true }); }));
+// The guest paid the "go alone" amount in cash or by bank: fill the empty seats and confirm the jeep.
+r.post('/shared/:id/go-alone', staff, U.wrap(async (req, res) => res.json(await shared.goAloneManual(req.params.id, req.body.code, who(req)))));
+r.get('/shared/:id/solo-quote', staff, U.wrap(async (req, res) => {
+  const t = (await query('SELECT * FROM shared_trips WHERE id=$1', [U.normCode(req.params.id)])).rows[0]; if (!t) throw U.notFound('Trip not found');
+  const q = await shared.soloQuote({ query }, t, U.normCode(req.query.code));
+  res.json({ need: q.need, own: q.own, extra: q.extra, total: q.total, free: q.free, cur: q.cur });
+}));
 r.post('/shared/:id/seats/:n/paid', staff, U.wrap(async (req, res) => { await shared.markPaid(req.params.id, req.params.n, who(req)); res.json({ ok: true }); }));
 r.delete('/shared/:id/seats/:n', staff, U.wrap(async (req, res) => { await shared.removeGuest(req.params.id, req.params.n, who(req)); res.json({ ok: true }); }));
 

@@ -1,7 +1,7 @@
 mount();
 const timeShort = t => { const m = String(t || '').match(/^(\d{1,2}:\d{2}) (AM|PM) - (\d{1,2}:\d{2}) (AM|PM)$/); return m && m[2] === m[4] ? `${m[1]} – ${m[3]} ${m[4]}` : String(t || '').replace(' - ', ' – ') };
 const TID = decodeURIComponent(location.pathname.split('/').pop()).toUpperCase();
-const payCode = P.get('pay'), doneCode = P.get('done'), KEY = P.get('k') || '';
+const payCode = P.get('pay'), doneCode = P.get('done'), soloCode = P.get('solo'), KEY = P.get('k') || '';
 const online = CFG.providers && CFG.providers.length > 0;
 const MEAL_PRICE = EXTRAS.meals ? EXTRAS.meals.price : 0;
 const locOf = id => (CFG.locations || []).find(l => l.id === id) || null;
@@ -101,6 +101,32 @@ async function showPayLink() {
   ${online ? `${CFG.providers.length > 1 ? `<div class="grid" style="gap:8px;margin-bottom:10px">${CFG.providers.map(x => `<button type="button" class="opt ${x.id === provider ? 'on' : ''}" data-p="${x.id}" style="padding:12px 44px 12px 14px"><span class="radio"></span><b>${esc(x.label)}</b></button>`).join('')}</div>` : ''}<button class="btn primary block" id="payNow">Pay ${fmt(p.amount)}</button><p class="tiny muted" style="margin:10px 0 0">You'll pay on a secure page. Your card details never touch our website.</p>` : '<div class="note">Online payment is not switched on. Please contact us to pay.</div>'}</div>`);
   $$('[data-p]').forEach(b => b.onclick = () => { provider = b.dataset.p; $$('[data-p]').forEach(x => x.classList.toggle('on', x === b)) });
   const pn = $('#payNow'); if (pn) pn.onclick = () => busy(pn, async () => { const j = await POST(`/api/shared/${encodeURIComponent(TID)}/pay`, { code: payCode, k: KEY, provider }); location.href = j.checkoutUrl });
+}
+
+/* ----- "Go alone": the jeep is short of guests, so this guest pays for the empty seats and goes anyway ----- */
+async function showSolo() {
+  let q;
+  try { q = await GET(`/api/shared/${encodeURIComponent(TID)}/solo?code=${encodeURIComponent(soloCode)}&k=${encodeURIComponent(KEY)}`) }
+  catch (e) { return frame(`<div class="card bad-link"><h2>We couldn't find that booking</h2><p class="muted">${esc(e.message)}</p><a class="btn primary" href="/s/${esc(TID)}">Back to the trip</a></div>`) }
+  if (q.cur) fmt = n => fmtCur(n, q.cur);
+  const s = sesAt(q.loc, q.ses), first = String(q.name || '').split(' ')[0];
+  const by = q.cancelAt ? new Date(q.cancelAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Colombo' }) : '';
+  const ph = String(CFG.phone || ''), call = ph ? `<a class="btn" href="tel:${esc(ph.replace(/[^\d+]/g, ''))}">Call us</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(ph.replace(/\D/g, ''))}?text=${encodeURIComponent(`Hi, I would like to go alone on shared safari ${TID} (booking ${q.code}).`)}">WhatsApp us</a>` : '';
+  if (!q.possible) {
+    const msg = ['CONFIRMED', 'FULL', 'STARTED', 'COMPLETED'].includes(q.status) ? 'Good news: this jeep now has enough guests, so your safari is going ahead. Nothing more to pay.' : q.status === 'CANCELLED' ? 'This trip was cancelled and any payment is being refunded in full.' : !q.need ? 'Paying for your own seat is enough for this jeep to go ahead.' : 'Other guests are holding seats on this jeep right now. Please contact us and we will sort it out.';
+    return frame(`<div class="card bad-link"><h2>${q.status === 'CANCELLED' ? 'Trip cancelled' : 'Nothing extra to pay'}</h2><p class="muted">${msg}</p><div class="acts" style="justify-content:center;margin-top:12px"><a class="btn primary" href="/s/${esc(TID)}?done=${encodeURIComponent(q.code)}&k=${encodeURIComponent(q.k)}">See my booking</a></div></div>`);
+  }
+  let provider = (CFG.providers[0] || {}).id;
+  frame(`${banner('You can still go', 'Shared jeep · ' + TID)}
+  <div class="card fade d1" style="margin-top:14px">
+    <p style="margin-top:0">Hi ${esc(first)}, we are still looking for guests for the ${esc((s.name || 'safari').toLowerCase())} on <b>${nice(q.date)}</b>. The jeep needs ${q.minSeats} paid seats to run.</p>
+    <p class="muted">If nobody else joins${by ? ' by <b>' + by + '</b>' : ''}, pay for the empty seat${q.need > 1 ? 's' : ''} and the safari goes ahead with you. Or do nothing, and you get a full refund.</p>
+    <div class="facts">${q.own ? `<div>Your seat${q.ownSeats.length > 1 ? 's' : ''} (${q.ownSeats.join(', ')})<b>${fmt(q.own)}</b></div>` : ''}<div>${q.need} empty seat${q.need > 1 ? 's' : ''} × ${fmt(q.price)}<b>${fmt(q.extra)}</b></div><div>To pay now<b>${fmt(q.total)}</b></div><div>Booking code<b class="mono">${esc(q.code)}</b></div></div>
+    ${online ? `${CFG.providers.length > 1 ? `<div class="grid" style="gap:8px;margin:12px 0 10px">${CFG.providers.map(x => `<button type="button" class="opt ${x.id === provider ? 'on' : ''}" data-p="${x.id}" style="padding:12px 44px 12px 14px"><span class="radio"></span><b>${esc(x.label)}</b></button>`).join('')}</div>` : ''}<button class="btn primary block" id="soloPay" style="margin-top:12px">Pay ${fmt(q.total)} and go</button><p class="tiny muted" style="margin:10px 0 0">You'll pay on a secure page. If another guest books before you pay, the price goes down.</p>`
+      : '<div class="note" style="margin-top:12px">Online payment is not switched on. Please contact us and pay in cash or by bank transfer.</div>'}
+    ${call ? `<div class="acts" style="margin-top:12px">${call}</div>` : ''}</div>`);
+  $$('[data-p]').forEach(b => b.onclick = () => { provider = b.dataset.p; $$('[data-p]').forEach(x => x.classList.toggle('on', x === b)) });
+  const sp = $('#soloPay'); if (sp) sp.onclick = () => busy(sp, async () => { const j = await POST(`/api/shared/${encodeURIComponent(TID)}/solo-pay`, { code: soloCode, k: KEY, provider }); location.href = j.checkoutUrl });
 }
 
 /* ----- Booking a seat: 1 seats, 2 details + pickup + extras, 3 payment ----- */
@@ -428,4 +454,4 @@ async function pickSeats() {
   $('#bk').onclick = () => { if (step === 1) readForm(); if (step > 0) { step--; render(); scrollTo(0, 0) } };
   render();
 }
-doneCode ? showDone() : payCode ? showPayLink() : pickSeats();
+doneCode ? showDone() : soloCode ? showSolo() : payCode ? showPayLink() : pickSeats();

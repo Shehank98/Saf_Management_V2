@@ -360,6 +360,25 @@ function cust_driver({ name, driver, phone, plate, model, date, session, pickupW
   };
 }
 
+/** Before the cancel deadline: the jeep is still short of guests. Go alone for the empty seats, or get a full refund. */
+function cust_shared_solo({ trip, session, name, q, payUrl, online }, c) {
+  const when = q.cancelAt ? new Date(q.cancelAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Colombo' }) : '';
+  const phone = c && c.conf && c.conf.business && c.conf.business.phone;
+  return {
+    subject: `Your safari on ${shortDate(trip.date)}: you can still go`,
+    html: layout({
+      small: 'Shared jeep update', title: 'Not enough guests yet. You can still go.', c, photo: trip.location_id,
+      preheader: `Pay ${fmtMoney(q.extra, q.cur)} for the empty seat${q.need > 1 ? 's' : ''} and your safari goes ahead.`,
+      body: p(`Hello ${esc(String(name || '').split(' ')[0])}, we are still looking for guests to share your jeep for the ${esc(session.name.toLowerCase())} on <b>${niceDate(trip.date)}</b>. The jeep needs ${trip.min_seats} paid seats to go ahead.`)
+        + p(`If nobody else joins${when ? ' by <b>' + when + '</b>' : ''}, you have two choices:`)
+        + steps([`<b>Go anyway.</b> Pay for the ${q.need} empty seat${q.need > 1 ? 's' : ''} and the safari goes ahead with you on board.`, '<b>Do nothing.</b> The trip is cancelled and anything you paid is refunded in full.'])
+        + table([q.own ? row(`Your seat${q.ownSeats.length > 1 ? 's' : ''} (${q.ownSeats.join(', ')})`, fmtMoney(q.own, q.cur)) : '', row(`${q.need} empty seat${q.need > 1 ? 's' : ''} × ${fmtMoney(q.price, q.cur)}`, fmtMoney(q.extra, q.cur)), row('To pay now', `<b>${fmtMoney(q.total, q.cur)}</b>`)])
+        + (online ? btn(payUrl, `Pay ${fmtMoney(q.total, q.cur)} and go`) : '')
+        + muted(`${online ? 'If another guest books before you pay, the price goes down. ' : ''}Prefer to pay in cash or have a question?${phone ? ' Call or WhatsApp us on ' + esc(phone) + ',' : ''} or just reply to this email.`),
+    }),
+  };
+}
+
 function cust_shared_released({ trip, session, seats, name }, c) {
   return {
     subject: 'Your reserved seat was released',
@@ -459,7 +478,7 @@ function vendor_login({ link }, c) {
 const TEMPLATES = {
   admin_new_private, admin_new_shared, admin_started, admin_vendor_app, admin_cancelled, admin_shared_status, admin_daily,
   cust_request, cust_confirmed, cust_reminder, cust_started, cust_thanks, cust_declined, cust_cancelled,
-  vendor_handover, cust_driver_next, cust_driver, cust_shared_seat, cust_shared_pay, cust_shared_ticket, cust_shared_cancel, cust_shared_released,
+  vendor_handover, cust_driver_next, cust_driver, cust_shared_seat, cust_shared_pay, cust_shared_ticket, cust_shared_cancel, cust_shared_released, cust_shared_solo,
   temp_driver, vendor_job, vendor_approved, vendor_rejected, vendor_payout, vendor_login,
 };
 
