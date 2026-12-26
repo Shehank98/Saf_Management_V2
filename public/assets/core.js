@@ -1,5 +1,5 @@
 /* =========================================================
-   Yala Wild Safaris: shared browser code (every page).
+   Shared Safaris Sri Lanka: shared browser code (every page).
    Settings and data come from the server (window.APP_CONFIG / window.ADMIN_DATA).
    ========================================================= */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -21,7 +21,7 @@ const CFG = window.APP_CONFIG || (window.ADMIN_DATA && window.ADMIN_DATA.config)
 const TODAY = parseIso(CFG.today || iso(new Date()));
 const D = n => iso(addDays(TODAY, n));
 const SETTINGS = CFG;
-const BRAND = CFG.brand || 'Yala Wild Safaris';
+const BRAND = CFG.brand || 'Shared Safaris Sri Lanka';
 const SESS = CFG.sessions || {};
 const EXTRAS = CFG.extras || {};
 const MEAL_OPTS = CFG.mealOptions || ['Non-veg', 'Vegetarian', 'Vegan', 'No beef', 'No pork', 'Halal', 'Kids meal'];

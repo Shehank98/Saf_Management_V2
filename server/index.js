@@ -254,7 +254,7 @@ async function start() {
   await seed.ensureOwner();
   if (config.seedDemo) await seed.seedDemo();
   const server = app.listen(config.port, () => {
-    console.log(`Yala Wild Safaris listening on :${config.port} (${config.isProd ? 'production' : 'development'})`);
+    console.log(`Shared Safaris listening on :${config.port} (${config.isProd ? 'production' : 'development'})`);
     console.log(`Payments: ${require('./payments').list().map(p => p.id).join(', ') || 'none (pay at pickup only)'} · Email relay: ${config.appsScriptUrl ? 'Apps Script' : 'NOT configured (emails are only logged)'}`);
   });
   jobs.start();

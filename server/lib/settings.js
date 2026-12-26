@@ -13,7 +13,7 @@ const EVENTS = {
 };
 
 const DEFAULTS = {
-  business: { name: 'Shared Safari Sri Lanka', domain: 'sharedsafarissrilanka.com', phone: '+94 77 000 0000', email: 'bookings@sharedsafarissrilanka.com', office: 'Main Street, Tissamaharama', reviewUrl: '' },
+  business: { name: 'Shared Safaris Sri Lanka', domain: 'sharedsafarissrilanka.com', phone: '+94 77 000 0000', email: 'bookings@sharedsafarissrilanka.com', office: 'Main Street, Tissamaharama', reviewUrl: '' },
   rules: { fleet: 4, maxPerJeep: 6, minLead: 'daybefore20', maxAheadMonths: 4 },
   policy: [[48, 100], [24, 50], [0, 0]],
   content: {},
@@ -175,6 +175,17 @@ async function seedSite() {
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true, now() - make_interval(days => $10)) ON CONFLICT (slug) DO NOTHING`,
         [p.slug, p.title, p.excerpt, p.body, p.category, cover, p.seoTitle, p.seoDesc, 'Our safari team', p.daysAgo]);
     }
+  }
+  // One time: the site is sharedsafarIssrilanka.com. Fix the name, domain and email only if they still hold the old defaults.
+  if (await once('secret:once-rename-v2')) {
+    await query(`UPDATE settings SET value = value || jsonb_build_object('name', 'Shared Safaris Sri Lanka') WHERE key='business' AND value->>'name'='Shared Safari Sri Lanka'`);
+    await query(`UPDATE settings SET value = value || jsonb_build_object('domain', 'sharedsafarissrilanka.com') WHERE key='business' AND value->>'domain'='sharedsafarisrilanka.com'`);
+    await query(`UPDATE settings SET value = value || jsonb_build_object('email', 'bookings@sharedsafarissrilanka.com') WHERE key='business' AND value->>'email'='bookings@sharedsafarisrilanka.com'`);
+  }
+  // One time: office alerts still going to the old template address go to the business email instead.
+  if (await once('secret:once-recipients-v1')) {
+    await query(`UPDATE settings SET value = jsonb_set(value, '{recipients}', jsonb_build_array(COALESCE((SELECT value->>'email' FROM settings WHERE key='business'), 'bookings@sharedsafarissrilanka.com')))
+      WHERE key='emails' AND value->'recipients' = '["bookings@yalawildsafaris.lk"]'::jsonb`);
   }
   if (await once('secret:once-packages-v1')) {
     await query(`INSERT INTO packages(id,name,tagline,badge,items,base,active,sort) VALUES

@@ -68,7 +68,7 @@ function draw(r, doc) {
 
   // Header
   doc.rect(0, 0, doc.page.width, 78).fillColor(GREEN).fill();
-  doc.font('Helvetica-Bold').fontSize(20).fillColor('#fff').text(r.business.name || 'Yala Wild Safaris', L, 22);
+  doc.font('Helvetica-Bold').fontSize(20).fillColor('#fff').text(r.business.name || 'Shared Safaris Sri Lanka', L, 22);
   doc.font('Helvetica').fontSize(11).fillColor('#e6efd8').text(`Money flow report · ${nice(r.from)} to ${nice(r.to)}`, L, 49);
   doc.fillColor(INK); doc.y = 94;
   note(`Generated ${new Date(r.generated).toUTCString().replace(' GMT', ' UTC')}. All amounts in Sri Lankan rupees (LKR). Guest payments made in other currencies use the rate locked when they booked.`);
@@ -125,7 +125,7 @@ function draw(r, doc) {
 }
 
 function pdf(r) {
-  const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: `Money flow ${r.from} to ${r.to}`, Author: r.business.name || 'Yala Wild Safaris' } });
+  const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: `Money flow ${r.from} to ${r.to}`, Author: r.business.name || 'Shared Safaris Sri Lanka' } });
   draw(r, doc); doc.end(); return doc;
 }
 module.exports = { collect, pdf };

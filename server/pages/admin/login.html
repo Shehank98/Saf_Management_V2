@@ -31,7 +31,7 @@ body{min-height:100vh;display:grid;place-items:center;background:linear-gradient
 </head>
 <body>
 <div class="box">
-  <div class="brand"><span class="mk"><svg viewBox="0 0 40 24" width="30" height="19" aria-hidden="true"><path d="M2 10 L8 10 L11 3 L29 3 L32 10 L39 11 L39 18 L1 18 Z" fill="#c0682a"/><circle cx="9" cy="19" r="4" fill="#2b1a0e"/><circle cx="31" cy="19" r="4" fill="#2b1a0e"/></svg></span>Yala Wild Safaris</div>
+  <div class="brand"><img src="/icons/logo.png?v=2" width="40" height="40" alt="" style="display:block;border-radius:50%"><span id="brandName">Shared Safaris Sri Lanka</span></div>
   <form class="card fade" id="f">
     <h2 style="margin-bottom:4px">Staff sign in</h2><p class="small muted">Admin panel for bookings, trips and partners.</p>
     <div class="field" style="margin-top:14px"><label for="e">Email</label><input class="inp" id="e" type="email" autocomplete="username"></div>
@@ -44,6 +44,7 @@ body{min-height:100vh;display:grid;place-items:center;background:linear-gradient
 </div>
 
 <script defer src="/api/config.js"></script>
+<script>addEventListener('DOMContentLoaded', () => { const c = window.APP_CONFIG; if (c && c.brand) document.getElementById('brandName').textContent = c.brand; });</script>
 <script defer src="/assets/core.js"></script>
 <script defer src="/assets/pages/admin-login.js"></script>
 </body>
